@@ -89,6 +89,13 @@ jobs:
           # Candidate only: Braintree requires React DOM >=16.13.1.
           npm pkg set 'dependencies.react=16.14.0' 'dependencies.react-dom=16.14.0'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate React alignment failed' }
+          # Inspect published wrapper peer requirements rather than downgrading intro.js.
+          npm view intro.js-react versions --json
+          npm view intro.js-react@latest version peerDependencies --json
+          npm view intro.js-react@0.3 peerDependencies --json
+          # Resolve the wrapper against the existing intro.js and React versions.
+          npm install intro.js-react@latest --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact
+          if ($LASTEXITCODE -ne 0) { Write-Host 'Wrapper upgrade requires compatibility review' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
