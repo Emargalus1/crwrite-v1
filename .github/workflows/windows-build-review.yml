@@ -82,7 +82,17 @@ jobs:
           if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
       - name: Assess compatible dependency remediation in disposable checkout
         run: |
-          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          # The obsolete beta preset is not referenced by the checked Babel/webpack configs.
+          npm pkg delete 'devDependencies.@babel/preset-es2015'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate manifest edit failed' }
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          $resolveExit = $LASTEXITCODE
+          Write-Host "Candidate dependency resolution exit code: $resolveExit"
+          if ($resolveExit -eq 0) {
+            npm audit fix --package-lock-only --ignore-scripts --no-fund
+          } else {
+            Write-Host 'Candidate resolution still blocked; inspect exact peer dependency conflict.'
+          }
           $fixExit = $LASTEXITCODE
           Write-Host "Candidate remediation exit code: $fixExit"
           git diff --stat -- package.json package-lock.json
