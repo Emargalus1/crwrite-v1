@@ -128,7 +128,7 @@ jobs:
           # Existing test source is preserved; replacement coverage is required before promotion.
           npm pkg delete 'devDependencies.spectron' 'devDependencies.electron-mocha'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate harness edit failed' }
-          npm pkg set 'devDependencies.mocha=11.4.0'
+          npm pkg set 'devDependencies.mocha=12.0.3'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate Mocha edit failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
