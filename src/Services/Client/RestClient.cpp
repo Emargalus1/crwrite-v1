@@ -15,7 +15,7 @@ RestClient::Response RestClient::Get(const std::string& path)
 {
 	MILL_LOG("Calling: " + path);
 
-	asio::io_service ioService;
+	asio::io_context ioService;
 	asio::ssl::context ctx(asio::ssl::context::sslv23);
 	ctx.set_default_verify_paths();
 	asio::ssl::stream<asio::ip::tcp::socket> socket(ioService, ctx);
@@ -37,19 +37,18 @@ RestClient::Response RestClient::Get(const std::string& path)
 
 	// Start a synchronous resolve to translate the server and service names
 	// into a list of endpoints.
-	asio::ip::tcp::resolver::query query(SERVER, "https");
 
 	RestClient client(socket, request, response);
 
 	asio::ip::tcp::resolver resolver(ioService);
-	auto res = resolver.resolve(query);
+	auto res = resolver.resolve(SERVER, "https");
 
 	return client.Resolve(res);
 }
 
 RestClient::Response RestClient::Post(const std::string& path, const std::string& jsonBody)
 {
-	asio::io_service ioService;
+	asio::io_context ioService;
 	asio::ssl::context ctx(asio::ssl::context::sslv23);
 	ctx.set_default_verify_paths();
 	asio::ssl::stream<asio::ip::tcp::socket> socket(ioService, ctx);
@@ -72,23 +71,26 @@ RestClient::Response RestClient::Post(const std::string& path, const std::string
 
 	// Start a synchronous resolve to translate the server and service names
 	// into a list of endpoints.
-	asio::ip::tcp::resolver::query query(SERVER, "https");
 
 	RestClient client(socket, request, response);
 
 	asio::ip::tcp::resolver resolver(ioService);
-	auto res = resolver.resolve(query);
+	auto res = resolver.resolve(SERVER, "https");
 
 	return client.Resolve(res);
 }
 
-RestClient::Response RestClient::Resolve(asio::ip::tcp::resolver::iterator endpoint_iterator)
+RestClient::Response RestClient::Resolve(const asio::ip::tcp::resolver::results_type& endpoints)
 {
 	std::cout << "Resolve OK" << "\n";
-	m_socket.set_verify_mode(asio::ssl::verify_none);
+	m_socket.set_verify_mode(asio::ssl::verify_peer);
+	m_socket.set_verify_callback(asio::ssl::host_name_verification(SERVER));
+	if (!SSL_set_tlsext_host_name(m_socket.native_handle(), SERVER.c_str())) {
+		return RestClient::Response{ 0, "TLS server name setup failed", "" };
+	}
 
 	auto err = boost::system::error_code{};
-	asio::connect(m_socket.lowest_layer(), endpoint_iterator, err);
+	asio::connect(m_socket.lowest_layer(), endpoints, err);
 
 	if (err) {
 		return RestClient::Response{ 0, err.message(), "" };
@@ -113,9 +115,6 @@ RestClient::Response RestClient::Connect()
 RestClient::Response RestClient::Handshake()
 {
 	std::cout << "Handshake OK " << "\n";
-	std::cout << "Request: " << "\n";
-	const char* header = asio::buffer_cast<const char*>(m_request.data());
-	std::cout << header << "\n";
 
 	// The handshake was successful. Send the request.
 	auto err = boost::system::error_code{};
@@ -146,9 +145,6 @@ RestClient::Response RestClient::WriteRequest()
 
 RestClient::Response RestClient::ReadStatusLine()
 {
-	std::cout << "Response: " << "\n";
-	const char* resp = asio::buffer_cast<const char*>(m_response.data());
-	std::cout << resp << "\n";
 
 	// Check that response is OK.
 	std::istream responseStream(&m_response);
@@ -174,7 +170,6 @@ RestClient::Response RestClient::ReadStatusLine()
 	std::string header;
 	while (std::getline(m_responsestream, header) && header != "\r")
 	{
-		std::cout << header << "\n";
 	}
 	std::cout << "\n";
 

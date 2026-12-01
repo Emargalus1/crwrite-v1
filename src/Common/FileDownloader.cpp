@@ -1,6 +1,7 @@
 #include "FileDownloader.h"
 #include <Common/Logger.h>
 
+#include <stdexcept>
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 
@@ -37,10 +38,16 @@ void FileDownloader::GetFile(const std::string& serverName, const std::string& g
 	tcp::resolver resolver(ioService);
 	const auto endpoints = resolver.resolve(serverName, "https");
 
-	socket.set_verify_mode(asio::ssl::verify_none);
+	socket.set_verify_mode(asio::ssl::verify_peer);
+	socket.set_verify_callback(asio::ssl::host_name_verification(serverName));
+	if (!SSL_set_tlsext_host_name(socket.native_handle(), serverName.c_str())) {
+		throw std::runtime_error("TLS server name setup failed");
+	}
 	asio::connect(socket.lowest_layer(), endpoints, errorCode);
+	if (errorCode) throw boost::system::system_error(errorCode);
 
 	socket.handshake(asio::ssl::stream_base::client, errorCode);
+	if (errorCode) throw boost::system::system_error(errorCode);
 
 	asio::streambuf request;
 	std::ostream request_stream(&request);
