@@ -144,9 +144,28 @@ jobs:
           npm audit --package-lock-only --ignore-scripts --audit-level=high
           $auditExit = $LASTEXITCODE
           Write-Host "Candidate audit exit code: $auditExit"
+          if ($resolveExit -eq 0 -and $auditExit -eq 0) {
+            $env:ELECTRON_SKIP_BINARY_DOWNLOAD = '1'
+            # Preserve only audited candidate manifests for manual source review.
+            # No executable, native addon, credentials or installer is exported.
+            $candidateDir = Join-Path $env:RUNNER_TEMP 'crwrite-audited-manifests'
+            New-Item -ItemType Directory -Force $candidateDir | Out-Null
+            Copy-Item package.json,package-lock.json -Destination $candidateDir
+            Get-FileHash (Join-Path $candidateDir 'package.json'),(Join-Path $candidateDir 'package-lock.json') -Algorithm SHA256 | Format-List
+            npm ci --ignore-scripts --no-audit --no-fund
+            $installExit = $LASTEXITCODE
+            Write-Host "Candidate locked installation exit code: $installExit"
+          }
           git restore -- package.json package-lock.json
           if ($LASTEXITCODE -ne 0) { throw 'Unable to restore committed dependency manifests' }
           Write-Host 'Candidate changes are diagnostic only; committed lockfile gate remains authoritative.'
+      - name: Retain audited source manifests only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: audited-ui-manifests-review-only
+          path: ${{ runner.temp }}/crwrite-audited-manifests/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Audit locked UI dependencies without lifecycle scripts
         run: |
           npm audit --package-lock-only --ignore-scripts --audit-level=high
