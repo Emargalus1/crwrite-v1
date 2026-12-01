@@ -124,6 +124,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Candidate plugin edit failed' }
           npm pkg set 'devDependencies.electron=45.5.0' 'devDependencies.webpack=5.113.0' 'devDependencies.webpack-cli=^5.1.4' 'devDependencies.css-loader=7.1.5'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate framework edits failed' }
+          # Diagnostic isolation of obsolete test harnesses, not a passing release gate.
+          # Existing test source is preserved; replacement coverage is required before promotion.
+          npm pkg delete 'devDependencies.spectron' 'devDependencies.electron-mocha'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate harness edit failed' }
+          npm pkg set 'devDependencies.mocha=11.4.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate Mocha edit failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
