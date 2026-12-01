@@ -38,8 +38,14 @@ jobs:
       - name: Bootstrap modern dependency manager
         shell: pwsh
         run: |
-          & ./vcpkg-modern/bootstrap-vcpkg.bat
-          if ($LASTEXITCODE -ne 0) { throw 'Bootstrap failed' }
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            & ./vcpkg-modern/bootstrap-vcpkg.bat -disableMetrics
+            if ($LASTEXITCODE -eq 0) { break }
+            if ($attempt -eq 3) { throw 'Official vcpkg bootstrap failed after three attempts' }
+            Start-Sleep -Seconds (15 * $attempt)
+          }
+          & ./vcpkg-modern/vcpkg.exe version
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg version check failed' }
       - name: Check native dependencies against modern ports
         shell: pwsh
         run: |
