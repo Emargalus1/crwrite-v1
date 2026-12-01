@@ -85,6 +85,10 @@ jobs:
           # The obsolete beta preset is not referenced by the checked Babel/webpack configs.
           npm pkg delete 'devDependencies.@babel/preset-es2015'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate manifest edit failed' }
+          # Keep React and React DOM aligned within major 16 for Material UI 4.
+          # Candidate only: Braintree requires React DOM >=16.13.1.
+          npm pkg set 'dependencies.react=16.14.0' 'dependencies.react-dom=16.14.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate React alignment failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
