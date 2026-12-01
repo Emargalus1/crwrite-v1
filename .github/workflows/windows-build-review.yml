@@ -80,6 +80,18 @@ jobs:
           npm --version
           if ($LASTEXITCODE -ne 0) { throw 'npm unavailable' }
           if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
+      - name: Assess compatible dependency remediation in disposable checkout
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          $fixExit = $LASTEXITCODE
+          Write-Host "Candidate remediation exit code: $fixExit"
+          git diff --stat -- package.json package-lock.json
+          npm audit --package-lock-only --ignore-scripts --audit-level=high
+          $auditExit = $LASTEXITCODE
+          Write-Host "Candidate audit exit code: $auditExit"
+          git restore -- package.json package-lock.json
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to restore committed dependency manifests' }
+          Write-Host 'Candidate changes are diagnostic only; committed lockfile gate remains authoritative.'
       - name: Audit locked UI dependencies without lifecycle scripts
         run: |
           npm audit --package-lock-only --ignore-scripts --audit-level=high
