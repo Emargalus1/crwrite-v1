@@ -182,12 +182,12 @@ jobs:
             $app = Get-Content $appPath -Raw
             $app = $app.Replace('base(env, app.app)', 'base(env.mode, env.app)')
             Set-Content $appPath $app -Encoding utf8
-            node -e "const webpack=require('webpack'); const config=require('./scripts/webpack.app.config')({mode:'production',app:'crwrite'},{}); webpack.validate(config); console.log('Candidate webpack configuration validated')"
+            node -e "const webpack=require('webpack'); const config=require('./scripts/webpack.app.config')({mode:'production',app:'coastrunner'},{}); webpack.validate(config); console.log('Candidate webpack configuration validated')"
             $configExit = $LASTEXITCODE
             Write-Host "Candidate webpack configuration validation exit code: $configExit"
             if ($configExit -eq 0) {
               # Revision 23: compile in disposable checkout, without launching Electron or packaging.
-              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=crwrite
+              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
               $compileExit = $LASTEXITCODE
               Write-Host "Candidate UI compilation exit code: $compileExit"
             }
