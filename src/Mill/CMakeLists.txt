@@ -34,4 +34,4 @@ endif()
 
 add_library(crwrite-mill OBJECT ${cxx-sources} ${cxx-headers})
 set_property(TARGET crwrite-mill PROPERTY POSITION_INDEPENDENT_CODE 1)
-target_link_libraries(crwrite-mill PUBLIC crwrite-mill-grbl)
+target_link_libraries(crwrite-mill PUBLIC crwrite-mill-grbl PRIVATE ${CR_MINIZIP_TARGET})
