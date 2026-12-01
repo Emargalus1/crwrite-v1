@@ -53,20 +53,38 @@ if(NOT APPLE)
 endif(NOT APPLE)
 
 find_package(jsoncpp CONFIG REQUIRED)
-get_target_property(jsoncpp_LIBRARIES jsoncpp_lib 
-                    IMPORTED_LOCATION_${IMPORT_BUILD_TYPE})
-find_package(minizip CONFIG REQUIRED)
-get_target_property(minizip_LIBRARIES minizip::minizip
+if(TARGET JsonCpp::JsonCpp)
+  set(CR_JSON_TARGET JsonCpp::JsonCpp)
+else()
+  set(CR_JSON_TARGET jsoncpp_lib)
+endif()
+if(NOT WIN32)
+  get_target_property(jsoncpp_LIBRARIES ${CR_JSON_TARGET} IMPORTED_LOCATION_${IMPORT_BUILD_TYPE})
+endif()
+find_package(unofficial-minizip CONFIG QUIET)
+if(TARGET unofficial::minizip::minizip)
+  set(CR_MINIZIP_TARGET unofficial::minizip::minizip)
+else()
+  find_package(minizip CONFIG REQUIRED)
+  set(CR_MINIZIP_TARGET minizip::minizip)
+endif()
+get_target_property(minizip_LIBRARIES ${CR_MINIZIP_TARGET}
                     IMPORTED_LOCATION_${IMPORT_BUILD_TYPE})
 find_package(OpenSSL REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 get_target_property(spdlog_LIBRARIES spdlog::spdlog
                     IMPORTED_LOCATION_${IMPORT_BUILD_TYPE})
 find_package(Threads REQUIRED)
-find_package(unofficial-tiny-process-library CONFIG REQUIRED)
+find_package(tiny-process-library CONFIG QUIET)
+if(TARGET tiny-process-library::tiny-process-library)
+  set(CR_PROCESS_TARGET tiny-process-library::tiny-process-library)
+else()
+  find_package(unofficial-tiny-process-library CONFIG REQUIRED)
+  set(CR_PROCESS_TARGET unofficial::tiny-process-library::tiny-process-library)
+endif()
 get_target_property(
   tinyprocesslibrary_LIBRARIES
-  unofficial::tiny-process-library::tiny-process-library
+  ${CR_PROCESS_TARGET}
   IMPORTED_LOCATION_${IMPORT_BUILD_TYPE})
 find_package(ZLIB REQUIRED)
 
@@ -123,11 +141,11 @@ add_library(MillDaemon STATIC ${MILL_SOFTWARE_SRC})
 set_property(TARGET MillDaemon PROPERTY POSITION_INDEPENDENT_CODE 1)
 target_link_libraries(
   MillDaemon
-  INTERFACE jsoncpp_lib
-  PRIVATE jsoncpp_lib
+  INTERFACE ${CR_JSON_TARGET}
+  PRIVATE ${CR_JSON_TARGET}
           ZLIB::ZLIB
-          minizip::minizip
-          unofficial::tiny-process-library::tiny-process-library
+          ${CR_MINIZIP_TARGET}
+          ${CR_PROCESS_TARGET}
           OpenSSL::Crypto
           OpenSSL::SSL
           Threads::Threads
