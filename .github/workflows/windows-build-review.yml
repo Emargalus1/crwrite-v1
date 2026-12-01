@@ -130,6 +130,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Candidate harness edit failed' }
           npm pkg set 'devDependencies.mocha=12.0.3'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate Mocha edit failed' }
+          # Revision 21: patched tar version from GHSA-25mm-r35j-6hgm.
+          # Candidate only; major-version compatibility remains unverified.
+          npm pkg set 'overrides.tar=8.0.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate tar override failed' }
+          npm view tar@8.0.0 version engines --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched tar metadata lookup failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
