@@ -113,6 +113,17 @@ jobs:
           npm view spectron@19.0.0 version peerDependencies engines --json
           npm pkg set 'devDependencies.mocha=12.0.3' 'devDependencies.spectron=19.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate test dependency edits failed' }
+          # Audit-directed Electron and webpack migration candidate. No runtime execution.
+          npm view electron@45.5.0 version engines --json
+          npm view webpack@5.113.0 version engines --json
+          npm view webpack-cli@5 version peerDependencies --json
+          npm view css-loader@7.1.5 version peerDependencies --json
+          # The legacy friendly-errors plugin expects webpack 4; migrate its config
+          # before any real UI compilation. Candidate removal only.
+          npm pkg delete 'devDependencies.friendly-errors-webpack-plugin'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate plugin edit failed' }
+          npm pkg set 'devDependencies.electron=45.5.0' 'devDependencies.webpack=5.113.0' 'devDependencies.webpack-cli=^5.1.4' 'devDependencies.css-loader=7.1.5'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate framework edits failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
