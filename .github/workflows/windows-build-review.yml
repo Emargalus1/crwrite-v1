@@ -187,6 +187,22 @@ jobs:
             Write-Host "Candidate webpack configuration validation exit code: $configExit"
             if ($configExit -eq 0) {
               # Revision 23: compile in disposable checkout, without launching Electron or packaging.
+              # Revision 25: isolate JS bundling from the unavailable native ABI.
+              # External reference only; no stub, runtime execution, or distributable.
+              $diagnosticConfig = @'
+          const base = require('./webpack.app.config');
+          module.exports = (env, argv) => {
+            const config = base(env, argv);
+            config.externals = [...config.externals, {crwrite: 'commonjs crwrite'}];
+            return config;
+          };
+          '@
+              Set-Content -Path scripts/webpack.diagnostic.config.js -Value $diagnosticConfig
+              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.diagnostic.config.js --env mode=production --env app=coastrunner --stats-error-details
+              $diagnosticExit = $LASTEXITCODE
+              Remove-Item scripts/webpack.diagnostic.config.js
+              Write-Host "Diagnostic JS-only compilation exit code: $diagnosticExit"
+              # Keep the full integration result authoritative.
               node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
               $compileExit = $LASTEXITCODE
               Write-Host "Candidate UI compilation exit code: $compileExit"
