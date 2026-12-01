@@ -96,6 +96,11 @@ jobs:
           # Resolve the wrapper against the existing intro.js and React versions.
           npm install intro.js-react@latest --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact
           if ($LASTEXITCODE -ne 0) { Write-Host 'Wrapper upgrade requires compatibility review' }
+          # Explicit candidate upgrades from the preceding audit, not a forced audit fix.
+          npm view axios@1.21.1 version engines --json
+          npm view electron-builder@26.18.0 version engines --json
+          npm pkg set 'dependencies.axios=1.21.1' 'devDependencies.electron-builder=26.18.0' 'dependencies.dmg-builder=26.18.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate dependency edits failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
