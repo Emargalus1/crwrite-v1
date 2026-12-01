@@ -187,6 +187,15 @@ jobs:
             Write-Host "Candidate webpack configuration validation exit code: $configExit"
             if ($configExit -eq 0) {
               # Revision 23: compile in disposable checkout, without launching Electron or packaging.
+              # Revision 26: migrate verified JSON version imports in disposable checkout.
+              $versionFiles = @('src/Main/API/SupportAPI.js','src/Renderer/components/Modals/Settings/ManualFirmwareUpload/ManualFirmwareUpload.js','src/Renderer/components/Modals/Settings/Software/Software.js','src/Renderer/containers/Milling/Milling.js','src/Renderer/renderApp.js','src/index.js')
+              foreach ($file in $versionFiles) {
+                $source = Get-Content $file -Raw
+                $pattern = "import \{version\} from '([^']+package\.json)';"
+                if ($source -notmatch $pattern) { throw "Expected JSON import missing: $file" }
+                $source = $source -replace $pattern, 'import packageMetadata from ''$1''; const {version} = packageMetadata;'
+                Set-Content $file $source
+              }
               # Revision 25: isolate JS bundling from the unavailable native ABI.
               # External reference only; no stub, runtime execution, or distributable.
               $diagnosticConfig = @'
