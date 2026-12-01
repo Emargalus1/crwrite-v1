@@ -108,6 +108,11 @@ jobs:
           npm view electron-updater@6.8.11 version engines --json
           npm pkg set 'dependencies.electron-updater=6.8.11' 'dependencies.npm=12.2.3'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate updater/npm edits failed' }
+          # Assess modern test dependencies separately from the application runtime.
+          npm view mocha@12.0.3 version engines --json
+          npm view spectron@19.0.0 version peerDependencies engines --json
+          npm pkg set 'devDependencies.mocha=12.0.3' 'devDependencies.spectron=19.0.0'
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate test dependency edits failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           $resolveExit = $LASTEXITCODE
           Write-Host "Candidate dependency resolution exit code: $resolveExit"
