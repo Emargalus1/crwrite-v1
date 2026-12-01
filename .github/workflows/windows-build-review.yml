@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [windows-build-review]
-    paths: ['.github/workflows/windows-build-review.yml', 'src/**']
+    paths: ['.github/workflows/windows-build-review.yml', 'src/**', 'UI/**', 'docs/SECURITY-REVIEW.md']
 permissions:
   contents: read
 jobs:
@@ -60,3 +60,39 @@ jobs:
       - name: Compile backend only
         run: cmake --build build --config Release --target crwrite
       # No application execution, installer creation, publishing, or artifact upload.
+  ui-review:
+    needs: review
+    if: github.ref == 'refs/heads/windows-build-review'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: UI
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check runner Node and npm versions
+        run: |
+          node --version
+          if ($LASTEXITCODE -ne 0) { throw 'Node unavailable' }
+          npm --version
+          if ($LASTEXITCODE -ne 0) { throw 'npm unavailable' }
+          if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
+      - name: Audit locked UI dependencies without lifecycle scripts
+        run: |
+          npm audit --package-lock-only --ignore-scripts --audit-level=high
+          if ($LASTEXITCODE -ne 0) { throw 'UI dependency audit failed; review advisories before compiling UI' }
+      - name: Install locked UI dependencies without lifecycle scripts
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Locked dependency installation failed' }
+      - name: Record native ABI and UI build blockers
+        run: |
+          node -p "JSON.stringify({node:process.version,abi:process.versions.modules,electron:require('./package.json').devDependencies.electron,webpack:require('./package.json').devDependencies.webpack})"
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency metadata check failed' }
+          # This job deliberately does not load the native module, run Electron,
+          # package, publish, or execute any CNC application code.
