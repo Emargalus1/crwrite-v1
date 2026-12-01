@@ -185,6 +185,12 @@ jobs:
             node -e "const webpack=require('webpack'); const config=require('./scripts/webpack.app.config')({mode:'production',app:'crwrite'},{}); webpack.validate(config); console.log('Candidate webpack configuration validated')"
             $configExit = $LASTEXITCODE
             Write-Host "Candidate webpack configuration validation exit code: $configExit"
+            if ($configExit -eq 0) {
+              # Revision 23: compile in disposable checkout, without launching Electron or packaging.
+              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=crwrite
+              $compileExit = $LASTEXITCODE
+              Write-Host "Candidate UI compilation exit code: $compileExit"
+            }
             git restore -- $basePath $appPath
             if ($LASTEXITCODE -ne 0) { throw 'Unable to restore diagnostic webpack configuration' }
           }
