@@ -1,6 +1,9 @@
 name: CRWrite Windows backend compatibility review
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [windows-portable-build-base]
+    types: [opened, reopened, synchronize]
   push:
     branches: [windows-build-review]
     paths: ['.github/workflows/windows-build-review.yml', 'src/**', 'UI/**', 'docs/SECURITY-REVIEW.md']
@@ -8,7 +11,11 @@ permissions:
   contents: read
 jobs:
   review:
-    if: github.ref == 'refs/heads/windows-build-review'
+    if: >-
+      github.ref == 'refs/heads/windows-build-review' ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'windows-build-review')
     name: Native compatibility (${{ matrix.arch }})
     runs-on: windows-2022
     strategy:
@@ -32,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           submodules: recursive
           persist-credentials: false
       - name: Confirm manufacturer dependency revision
@@ -242,7 +250,7 @@ jobs:
             Pop-Location
           }
           @(
-            "CRWrite Windows x64 test copy from commit $env:GITHUB_SHA"
+            "CRWrite Windows x64 test copy from commit $(git rev-parse HEAD)"
             'Extract the entire archive before opening electron.exe.'
             'Keep the CNC disconnected for the first launch. CRWrite attempts to connect automatically when a machine is attached.'
             'CI verified Electron addon registration without initializing the machine backend.'
