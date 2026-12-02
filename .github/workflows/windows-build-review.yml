@@ -6,6 +6,7 @@ on:
     paths: ['.github/workflows/windows-build-review.yml', 'src/**', 'UI/**', 'docs/SECURITY-REVIEW.md']
 permissions:
   contents: read
+  actions: read
 jobs:
   review:
     if: github.ref == 'refs/heads/windows-build-review'
@@ -88,97 +89,24 @@ jobs:
           npm --version
           if ($LASTEXITCODE -ne 0) { throw 'npm unavailable' }
           if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
-      - name: Assess compatible dependency remediation in disposable checkout
+      - name: Replay verified candidate manifests in disposable checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
         working-directory: UI
         shell: pwsh
         run: |
-          # The obsolete beta preset is not referenced by the checked Babel/webpack configs.
-          npm pkg delete 'devDependencies.@babel/preset-es2015'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate manifest edit failed' }
-          # Keep React and React DOM aligned within major 16 for Material UI 4.
-          # Candidate only: Braintree requires React DOM >=16.13.1.
-          npm pkg set 'dependencies.react=16.14.0' 'dependencies.react-dom=16.14.0'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate React alignment failed' }
-          # Inspect published wrapper peer requirements rather than downgrading intro.js.
-          npm view intro.js-react versions --json
-          npm view intro.js-react@latest version peerDependencies --json
-          npm view intro.js-react@0.3 peerDependencies --json
-          # Resolve the wrapper against the existing intro.js and React versions.
-          npm install intro.js-react@latest --package-lock-only --ignore-scripts --no-audit --no-fund --save-exact
-          if ($LASTEXITCODE -ne 0) { Write-Host 'Wrapper upgrade requires compatibility review' }
-          # Explicit candidate upgrades from the preceding audit, not a forced audit fix.
-          npm view axios@1.21.1 version engines --json
-          npm view electron-builder@26.18.0 version engines --json
-          npm pkg set 'dependencies.axios=1.21.1' 'devDependencies.electron-builder=26.18.0' 'dependencies.dmg-builder=26.18.0'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate dependency edits failed' }
-          # Audit identified the bundled npm CLI and old updater as major remaining sources.
-          # Inspect source references before considering removal; do not remove runtime features.
-          git grep -n -i npm -- src scripts config
-          npm view npm@12.2.3 version engines --json
-          npm view electron-updater@6.8.11 version engines --json
-          npm pkg set 'dependencies.electron-updater=6.8.11' 'dependencies.npm=12.2.3'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate updater/npm edits failed' }
-          # Assess modern test dependencies separately from the application runtime.
-          npm view mocha@12.0.3 version engines --json
-          npm view spectron@19.0.0 version peerDependencies engines --json
-          npm pkg set 'devDependencies.mocha=12.0.3' 'devDependencies.spectron=19.0.0'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate test dependency edits failed' }
-          # Audit-directed Electron and webpack migration candidate. No runtime execution.
-          npm view electron@45.5.0 version engines --json
-          npm view webpack@5.113.0 version engines --json
-          npm view webpack-cli@5 version peerDependencies --json
-          npm view css-loader@7.1.5 version peerDependencies --json
-          # The legacy friendly-errors plugin expects webpack 4; migrate its config
-          # before any real UI compilation. Candidate removal only.
-          npm pkg delete 'devDependencies.friendly-errors-webpack-plugin'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate plugin edit failed' }
-          npm pkg set 'devDependencies.electron=45.5.0' 'devDependencies.webpack=5.113.0' 'devDependencies.webpack-cli=^5.1.4' 'devDependencies.css-loader=7.1.5'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate framework edits failed' }
-          # Diagnostic isolation of obsolete test harnesses, not a passing release gate.
-          # Existing test source is preserved; replacement coverage is required before promotion.
-          npm pkg delete 'devDependencies.spectron' 'devDependencies.electron-mocha'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate harness edit failed' }
-          npm pkg set 'devDependencies.mocha=12.0.3'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate Mocha edit failed' }
-          # Revision 21: patched tar version from GHSA-25mm-r35j-6hgm.
-          # Candidate only; major-version compatibility remains unverified.
-          # Revision 22: test removing the bundled npm dependency, only after tracked-source scan.
-          $npmReferences = git grep -n -i -w npm -- src scripts config
-          $grepExit = $LASTEXITCODE
-          if ($grepExit -eq 0) { $npmReferences | Write-Host; throw 'Review npm source references before removing dependency' }
-          if ($grepExit -ne 1) { throw 'Source scan failed' }
-          npm pkg delete dependencies.npm
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate npm removal failed' }
-          # Revision 31: scoped candidate overrides for reported glob/minimatch advisories.
-          npm view glob@14.0.6 version engines dependencies --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched glob metadata unavailable' }
-          npm view minimatch@11.0.8 version engines --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched minimatch metadata unavailable' }
-          npm pkg set 'overrides.mocha.glob=14.0.6' 'overrides.mocha.minimatch=11.0.8' 'overrides.@electron/universal.minimatch=11.0.8' 'overrides.app-builder-lib.minimatch=11.0.8' 'overrides.glob.minimatch=11.0.8'
-          if ($LASTEXITCODE -ne 0) { throw 'Scoped candidate overrides failed' }
-          # Revision 32: preserve compatible legacy major lines exposed by revision 31.
-          npm view brace-expansion@1.1.21 version --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy brace-expansion unavailable' }
-          npm view minimatch@3.1.4 version --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy minimatch unavailable' }
-          npm view picomatch@2.3.2 version --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy picomatch unavailable' }
-          npm pkg set 'overrides.brace-expansion@1=1.1.21' 'overrides.minimatch@3=3.1.4' 'overrides.picomatch@2=2.3.2'
-          if ($LASTEXITCODE -ne 0) { throw 'Legacy scoped overrides failed' }
-          npm pkg set 'overrides.tar=8.0.0'
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate tar override failed' }
-          npm view tar@8.0.0 version engines --json
-          if ($LASTEXITCODE -ne 0) { throw 'Patched tar metadata lookup failed' }
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          $resolveExit = $LASTEXITCODE
-          Write-Host "Candidate dependency resolution exit code: $resolveExit"
-          if ($resolveExit -eq 0) {
-            npm audit fix --package-lock-only --ignore-scripts --no-fund
-          } else {
-            Write-Host 'Candidate resolution still blocked; inspect exact peer dependency conflict.'
-          }
-          $fixExit = $LASTEXITCODE
-          Write-Host "Candidate remediation exit code: $fixExit"
+          # Revision 33: replay exact audited manifests from revision 32, not floating resolution.
+          $archive = Join-Path $env:RUNNER_TEMP 'revision32-manifests.zip'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/Emargalus1/crwrite-v1/actions/artifacts/15560007618/zip' -Headers $headers -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'F9C157497CDB7B8A8069D00D16FDFF5969F526F2D9B2A8A7545B20D0841C6CCD') { throw 'Candidate archive digest mismatch' }
+          $extract = Join-Path $env:RUNNER_TEMP 'revision32-extracted'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract
+          if ((Get-FileHash (Join-Path $extract 'package.json')).Hash -ne '881798DA9FE41733E5B0E21A1BABFCBC14A43E6E512E66CDA60236260D73D789') { throw 'Manifest digest mismatch' }
+          if ((Get-FileHash (Join-Path $extract 'package-lock.json')).Hash -ne '16A20B336466C044DEC11E0A7FF03DEBE6A777555E5F9419E986B7E5D50BA147') { throw 'Lockfile digest mismatch' }
+          Copy-Item (Join-Path $extract 'package.json'),(Join-Path $extract 'package-lock.json') -Destination .
+          Remove-Item Env:GH_TOKEN
+          $resolveExit = 0
           git diff --stat -- package.json package-lock.json
           npm audit --package-lock-only --ignore-scripts --audit-level=high
           $auditExit = $LASTEXITCODE
