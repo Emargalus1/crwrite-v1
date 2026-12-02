@@ -6,7 +6,7 @@ var electron = require("electron");
 
 export default class SettingsAPI {
 
-    static Initialize() {
+    static Initialize(onLocalMessage) {
         /*
          *
          * DECLARE_NAPI_METHOD("GetEnableSlider", GetEnableSlider),
@@ -17,7 +17,7 @@ export default class SettingsAPI {
          * DECLARE_NAPI_METHOD("UpdateSettings", UpdateSettings),
          *
          */
-        electron.ipcMain.on('Settings::GetSettings', function (event) {
+        onLocalMessage('Settings::GetSettings', function (event) {
             APIUtility.handleAsyncApiResponse(
                 event,
                 'Settings::GetSettings',
@@ -37,7 +37,7 @@ export default class SettingsAPI {
             );
         });
 
-        electron.ipcMain.on('Settings::UpdateSettings', function (
+        onLocalMessage('Settings::UpdateSettings', function (
             event,
             pauseAfterGCode,
             enableSlider,
@@ -50,19 +50,19 @@ export default class SettingsAPI {
             crwrite.UpdateSettings(settings);
         });
 
-        electron.ipcMain.on('Settings::GetFeedRate', function (event) {
+        onLocalMessage('Settings::GetFeedRate', function (event) {
             APIUtility.handleAsyncApiResponse(event, 'Settings::GetFeedRate', crwrite.GetFeedRate);
         });
 
-        electron.ipcMain.on('Settings::SetFeedRate', function (event, feedRate) {
+        onLocalMessage('Settings::SetFeedRate', function (event, feedRate) {
             crwrite.SetFeedRate(feedRate);
         });
 
-        electron.ipcMain.on('Settings::GetPositionButton', function (event, buttonNumber) {
+        onLocalMessage('Settings::GetPositionButton', function (event, buttonNumber) {
             event.reply('Settings::ResponseGetPositionButton', crwrite.GetPositionButton(buttonNumber));
         });
 
-        electron.ipcMain.on('Settings::SetPositionButton', function (event, buttonNumber) {
+        onLocalMessage('Settings::SetPositionButton', function (event, buttonNumber) {
             crwrite.SetPositionButton(buttonNumber);
             event.reply('Settings::ResponseSetPositionButton');
         });

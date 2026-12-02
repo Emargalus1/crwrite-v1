@@ -13,3 +13,39 @@ test('privileged renderer blocks navigation, redirects, webviews and new windows
     }
     assert.deepEqual(open({url:'https://example.invalid'}), {action:'deny'});
 });
+
+const {createLocalIpcRegistrar} = require('../src/Main/LocalIpc.cjs');
+
+test('privileged IPC requires the active local main frame', () => {
+    const entryUrl = 'file:///app/index.html';
+    const mainFrame = {url: entryUrl};
+    const contents = {mainFrame};
+    let activeContents = contents;
+    const handlers = new Map();
+    const onLocalMessage = createLocalIpcRegistrar(
+        {on: (channel, listener) => handlers.set(channel, listener)},
+        () => activeContents,
+        entryUrl
+    );
+    const calls = [];
+    onLocalMessage('test', (...args) => calls.push(args));
+    const receive = handlers.get('test');
+    const localEvent = {sender: contents, senderFrame: mainFrame};
+
+    receive({sender: {}, senderFrame: mainFrame});
+    receive({sender: contents, senderFrame: {url: entryUrl}});
+    receive({sender: contents, senderFrame: null});
+    mainFrame.url = 'https://example.invalid/index.html';
+    receive(localEvent);
+    activeContents = null;
+    mainFrame.url = entryUrl;
+    receive(localEvent);
+    assert.deepEqual(calls, []);
+
+    activeContents = contents;
+    mainFrame.url = entryUrl + '#dashboard';
+    receive(localEvent, 'argument');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], localEvent);
+    assert.equal(calls[0][1], 'argument');
+});

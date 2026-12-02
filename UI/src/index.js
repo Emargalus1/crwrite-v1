@@ -1,5 +1,7 @@
 console.time("Startup");
 import {app, BrowserWindow} from 'electron';
+import {join} from 'path';
+import {pathToFileURL} from 'url';
 const {restrictNavigation} = require('./Main/NavigationPolicy.cjs');
 const crwrite = require("crwrite");
 import CNCController from './Main/CNCController';
@@ -19,6 +21,8 @@ unhandled({
 });
 
 global.sharedObject = {argv: process.argv}
+
+const entryPage = join(__dirname, 'index.html');
 
 const createWindow = async () => {
     console.time("createWindow");
@@ -41,7 +45,7 @@ const createWindow = async () => {
     // Deny Chromium permission grants while renderer isolation is being migrated.
     mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     mainWindow.webContents.session.setPermissionCheckHandler(() => false);
-    CNCController.Initialize();
+    CNCController.Initialize(() => mainWindow?.webContents, pathToFileURL(entryPage).href);
  
     mainWindow.webContents.on('render-process-gone', (event, details) => {
         // Do not automatically transmit logs or restart machine control.
@@ -59,7 +63,7 @@ const createWindow = async () => {
     });
 
     // and load the index.html of the app.
-    mainWindow.loadURL(`file://${__dirname}/index.html`);
+    mainWindow.loadFile(entryPage);
 
     // Open the DevTools.
     crwrite.LogString("env.name: " + env.name);

@@ -1,5 +1,6 @@
 const crwrite = require("crwrite");
 const electron = require("electron");
+const {createLocalIpcRegistrar} = require("./LocalIpc.cjs");
 const globalAny = global;
 var mainWindow = null;
 var crStatus = 0;
@@ -15,19 +16,19 @@ import LogsAPI from "./API/LogsAPI";
 import SupportAPI from "./API/SupportAPI";
 import WalkthroughAPI from "./API/WalkthroughAPI";
 
-function InitializeAPIs() {
-    SettingsAPI.Initialize();
-    FirmwareAPI.Initialize();
-    FileAPI.Initialize();
-    CNCMillAPI.Initialize();
-    JobsAPI.Initialize();
-    LogsAPI.Initialize();
-    SupportAPI.Initialize();
-    WalkthroughAPI.Initialize();
-    electron.ipcMain.on("CR_SetCurrentPage", function (event, container) {
+function InitializeAPIs(onLocalMessage) {
+    SettingsAPI.Initialize(onLocalMessage);
+    FirmwareAPI.Initialize(onLocalMessage);
+    FileAPI.Initialize(onLocalMessage);
+    CNCMillAPI.Initialize(onLocalMessage);
+    JobsAPI.Initialize(onLocalMessage);
+    LogsAPI.Initialize(onLocalMessage);
+    SupportAPI.Initialize(onLocalMessage);
+    WalkthroughAPI.Initialize(onLocalMessage);
+    onLocalMessage("CR_SetCurrentPage", function (event, container) {
         currentContainer = container;
     });
-    electron.ipcMain.on("CR_GetCurrentPage", function (event) {
+    onLocalMessage("CR_GetCurrentPage", function (event) {
         event.reply('ResponseCR_GetCurrentPage', currentContainer);
     });
 }
@@ -46,9 +47,10 @@ function CheckConnectionStatus() {
 
 var connectionStatusIntervalId = null;
 class CRController {
-    static Initialize() {
+    static Initialize(getContents, entryUrl) {
+        const onLocalMessage = createLocalIpcRegistrar(electron.ipcMain, getContents, entryUrl);
         crwrite.Initialize(function () {
-            InitializeAPIs();
+            InitializeAPIs(onLocalMessage);
             let filePath = "";
 
             if (process.argv.length > 1 && process.argv[1].length > 1) {
@@ -56,7 +58,7 @@ class CRController {
                 global.job_passed_in = crwrite.SetCRFile(process.argv[1]).length === 0;
             }
 
-            electron.ipcMain.on("GetPassedInFilePath", function (event) {
+            onLocalMessage("GetPassedInFilePath", function (event) {
                 const jobPassedIn = global.job_passed_in;
                 global.job_passed_in = false;
                 if (jobPassedIn) {
@@ -66,7 +68,7 @@ class CRController {
                 }
             });
 
-            electron.ipcMain.on("GetPassedInJobs", function (event) {
+            onLocalMessage("GetPassedInJobs", function (event) {
                 const value = global.job_passed_in;
                 
                 if (value) {

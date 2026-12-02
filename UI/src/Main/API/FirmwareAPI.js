@@ -3,7 +3,7 @@ var electron = require("electron");
 import FirmwareUpdate from "../../Common/Models/FirmwareUpdate";
 
 class FirmwareAPI {
-    static Initialize() {
+    static Initialize(onLocalMessage) {
         /*
          *
          * napi_get_named_property(env, args[0], "Version", &versionProperty);
@@ -16,7 +16,7 @@ class FirmwareAPI {
          * DECLARE_NAPI_METHOD("GetAvailableFirmwareUpdates", GetAvailableFirmwareUpdates)
          *
          */
-        electron.ipcMain.on("Firmware::GetAvailableFirmwareUpdates", function (event) {
+        onLocalMessage("Firmware::GetAvailableFirmwareUpdates", function (event) {
             crwrite.GetAvailableFirmwareUpdates(function (availableFirmware) {
                 var availableUpdates = [];
                 console.log(availableFirmware);
@@ -35,10 +35,10 @@ class FirmwareAPI {
                 event.sender.send("Firmware::UpdatesAvailable", availableUpdates);
             });
         });
-        electron.ipcMain.on("Firmware::GetFirmwareUploadStatus", function (event) {
+        onLocalMessage("Firmware::GetFirmwareUploadStatus", function (event) {
             event.reply('Firmware::ResponseGetFirmwareUploadStatus', crwrite.GetFirmwareUploadStatus());
         });
-        electron.ipcMain.on("Firmware::GetFirmwareVersion", function (event) {
+        onLocalMessage("Firmware::GetFirmwareVersion", function (event) {
             var firmwareVersion = crwrite.GetFirmwareVersion();
             try {
                 event.reply('Firmware::ResponseGetFirmwareVersion',JSON.parse(firmwareVersion));
@@ -47,20 +47,20 @@ class FirmwareAPI {
             }
         });
 
-        electron.ipcMain.on("Firmware::UploadFirmware", function (event, version, description, file328p, file32m1) {
+        onLocalMessage("Firmware::UploadFirmware", function (event, version, description, file328p, file32m1) {
             var firmwareUpdate = new FirmwareUpdate(version, description, file328p, file32m1);
             event.reply('Firmware::ResponseUploadFirmware', crwrite.UploadFirmware(firmwareUpdate));
         });
 
-        electron.ipcMain.on("Firmware::UploadCustomFirmware", function (event, file328p, file32m1) {
+        onLocalMessage("Firmware::UploadCustomFirmware", function (event, file328p, file32m1) {
             event.reply('Firmware::ResponseUploadCustomFirmware', crwrite.UploadCustomFirmware(file328p, file32m1));
         });
 
-        electron.ipcMain.on('Firmware::FirmwareMeetsMinimumVersion', function (event) {
+        onLocalMessage('Firmware::FirmwareMeetsMinimumVersion', function (event) {
             event.returnValue = crwrite.FirmwareMeetsMinimumVersion();
         });
 
-        electron.ipcMain.on('Firmware::CRWriteMeetsMinimumVersion', function (event, version) {
+        onLocalMessage('Firmware::CRWriteMeetsMinimumVersion', function (event, version) {
             event.returnValue = crwrite.CRWriteMeetsMinimumVersion(version);
         });
     };

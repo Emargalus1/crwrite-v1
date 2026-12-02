@@ -5,11 +5,11 @@ const fs = require('fs');
 
 class FileAPI {
 
-    static Initialize() {
+    static Initialize(onLocalMessage) {
         let execPath = path.dirname(process.execPath);
         let filePath;
         
-        electron.ipcMain.on('File::OpenFileDialog', function (event) {
+        onLocalMessage('File::OpenFileDialog', function (event) {
             electron.dialog.showOpenDialog({
                 //defaultPath: path.join(execPath, 'Cutting Code'),
                 properties: ['openFile', 'treatPackageAsDirectory'],
@@ -30,7 +30,7 @@ class FileAPI {
             });
         });
 
-        electron.ipcMain.on('File::PickNewCRFileDirectory', function (event) {
+        onLocalMessage('File::PickNewCRFileDirectory', function (event) {
             electron.dialog.showOpenDialog({
                 properties: ['openDirectory']
             }, function (directory) {
@@ -47,7 +47,7 @@ class FileAPI {
             });
         });
 
-        electron.ipcMain.on('File::UploadFileToCRFile', function (event, fileType) {
+        onLocalMessage('File::UploadFileToCRFile', function (event, fileType) {
             let filePickerArgs;
             if (fileType === "image") {
                 filePickerArgs = {
@@ -73,21 +73,21 @@ class FileAPI {
             });
         });
 
-        electron.ipcMain.on('File::DoubleClickSetFilePath', function(event, path) {
+        onLocalMessage('File::DoubleClickSetFilePath', function(event, path) {
             filePath = path;
         });
 
-        electron.ipcMain.on("File::GetExistingJobs", function (event) {
+        onLocalMessage("File::GetExistingJobs", function (event) {
             let returnValue = crwrite.GetJobs();
             console.log("returnValue: " + JSON.stringify(returnValue));
             event.reply('File::ResponseGetExistingJobs', returnValue);
         });
 
-        electron.ipcMain.on('File::FetchFilePath', function (event) {
+        onLocalMessage('File::FetchFilePath', function (event) {
             event.returnValue = filePath;
         })
 
-        electron.ipcMain.on("File::ExportMachineOutput", function (event, output) {
+        onLocalMessage("File::ExportMachineOutput", function (event, output) {
             electron.dialog.showSaveDialog({defaultPath: "Machine Output.txt"}, function (filePath) {
                 if (filePath && filePath.length > 0) {
                     crwrite.ExportMachineOutput(filePath, output);
@@ -95,7 +95,7 @@ class FileAPI {
             });
         })
 
-        electron.ipcMain.on("File::GetManualGCodeFileLines", function (event, filePath) {
+        onLocalMessage("File::GetManualGCodeFileLines", function (event, filePath) {
             let gcodeLines = crwrite.GetManualGCodeFileLines(filePath);
             if (gcodeLines.length > 0) {
                 event.reply('File::ResponseGetManualGCodeFileLines', gcodeLines);
@@ -104,7 +104,7 @@ class FileAPI {
             }
         });
 
-        electron.ipcMain.on('File::OpenGCodeFileDialog', function (event) {
+        onLocalMessage('File::OpenGCodeFileDialog', function (event) {
             electron.dialog.showOpenDialog({
                 properties: ['openFile', 'treatPackageAsDirectory'],
                 filters: [{ name: "G-Code Files", extensions: ["*"] }]
@@ -115,7 +115,7 @@ class FileAPI {
             });
         });
 
-        electron.ipcMain.on('File::ExtractAdditionalContent', function (event) {
+        onLocalMessage('File::ExtractAdditionalContent', function (event) {
             let path = electron.dialog.showOpenDialog({ properties: ['openDirectory', 'treatPackageAsDirectory', 'createDirectory'] },
                 function (path) {
                     if (path) {
@@ -125,11 +125,11 @@ class FileAPI {
                 });
         });
 
-        electron.ipcMain.on('File::HasAdditionalContent', function (event) {
+        onLocalMessage('File::HasAdditionalContent', function (event) {
             event.returnValue = crwrite.HasAdditionalContent();
         });
 
-        electron.ipcMain.on("File::ReadFile", function (event, fileName) {
+        onLocalMessage("File::ReadFile", function (event, fileName) {
             console.log("Reading file: " + fileName);
             fs.readFile(fileName, 'utf-8', function (err, data) {
                 event.sender.send('File::FileOpened', data);
