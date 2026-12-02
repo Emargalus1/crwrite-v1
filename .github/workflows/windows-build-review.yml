@@ -140,3 +140,20 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Bundle syntax check failed: $file" }
           }
           Write-Host 'Offline PE architecture and bundle syntax checks passed; no native code executed.'
+      - name: Inspect native Node-API imports without loading addon
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'Visual Studio tools unavailable' }
+          $dumpbin = Get-ChildItem (Join-Path $vs 'VC/Tools/MSVC') -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -match 'Hostx64[\\/]x86[\\/]dumpbin.exe$' } | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin unavailable' }
+          $imports = & $dumpbin.FullName /imports UI/app/Backend/crwrite.node
+          if ($LASTEXITCODE -ne 0) { throw 'Native import inspection failed' }
+          $imports | Write-Host
+          if (($imports -join "`n") -notmatch 'napi_define_properties') { throw 'Expected Node-API import missing' }
+          $exports = & $dumpbin.FullName /exports UI/app/Backend/crwrite.node
+          if ($LASTEXITCODE -ne 0) { throw 'Native export inspection failed' }
+          $exports | Write-Host
+          if (($exports -join "`n") -notmatch 'napi_register_module_v1') { throw 'Expected Node-API registration export missing' }
+          Write-Host 'Static Node-API linkage inspection passed; runtime compatibility remains unverified.'
