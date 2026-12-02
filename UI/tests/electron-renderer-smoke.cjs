@@ -27,36 +27,48 @@ async function smokeTest() {
             '<div id="App"></div><script>document.body.dataset.inlineRan = "yes";</script>'
         ));
         fs.cpSync(path.join(__dirname, '../app/Walkthrough'), path.join(fixture, 'Walkthrough'), {recursive: true});
+        const preload = path.join(fixture, 'preload.cjs');
+        fs.writeFileSync(preload, `
+            const {contextBridge, ipcRenderer} = require('electron');
+            function request(response, channel) {
+                return new Promise(resolve => {
+                    ipcRenderer.once(response, (_event, value) => resolve(value));
+                    ipcRenderer.send(channel);
+                });
+            }
+            contextBridge.exposeInMainWorld('smoke', {
+                getSettings: () => request('Smoke::SettingsResponse', 'Smoke::Settings'),
+                openFile: () => request('Smoke::FileResponse', 'Smoke::OpenFile'),
+                report: result => ipcRenderer.send('Smoke::Result', result),
+                reportError: message => ipcRenderer.send('Smoke::Error', message)
+            });
+        `);
         fs.writeFileSync(path.join(fixture, 'app.js'), `
-            const {ipcRenderer} = require('electron');
             const image = new Image();
             image.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
             document.querySelector('#App').append(image);
-            const receive = (channel, request) => new Promise(resolve => {
-                ipcRenderer.once(channel, (_event, value) => resolve(value));
-                ipcRenderer.send(request);
-            });
             Promise.all([
                 image.decode(),
-                receive('Smoke::SettingsResponse', 'Smoke::Settings'),
-                receive('Smoke::FileResponse', 'Smoke::OpenFile')
-            ]).then(([, settings, file]) => ipcRenderer.send('Smoke::Result', {
+                window.smoke.getSettings(),
+                window.smoke.openFile()
+            ]).then(([, settings, file]) => window.smoke.report({
                 inlineRan: document.body.dataset.inlineRan === 'yes',
+                nodeAvailable: typeof require !== 'undefined',
                 imageWidth: image.naturalWidth,
                 walkthroughLoaded: typeof ShowDashboardWalkthrough === 'function',
                 overflow: getComputedStyle(document.body).overflow,
                 settings,
                 file
-            })).catch(error => ipcRenderer.send('Smoke::Error', String(error)));
+            })).catch(error => window.smoke.reportError(String(error)));
         `);
 
         window = new BrowserWindow({
             show: false,
-            webPreferences: {nodeIntegration: true}
+            webPreferences: {preload, contextIsolation: true, sandbox: true, nodeIntegration: false}
         });
         const contents = window.webContents;
-        contents.on('console-message', (_event, details) => {
-            if (details.level === 'error') console.error('Renderer:', details.message);
+        contents.on('console-message', ({level, message}) => {
+            if (level === 'error') console.error('Renderer:', message);
         });
         restrictNavigation(contents);
         const register = createLocalIpcRegistrar(ipcMain, () => contents, pathToFileURL(entry).href);
@@ -70,6 +82,7 @@ async function smokeTest() {
         const [, result] = await Promise.all([window.loadFile(entry), rendererResult]);
         assert.deepEqual(result, {
             inlineRan: false,
+            nodeAvailable: false,
             imageWidth: 1,
             walkthroughLoaded: true,
             overflow: 'hidden',
