@@ -59,7 +59,7 @@ function JobSelection(props) {
 
     function handleAdditionalFiles(event) {
         ipcRenderer.once('File::ResponseExtractAdditionalContent', (event, content) => {
-            setExtraContentExtracted(content);            
+            if (content !== null) setExtraContentExtracted(content);
         });
         ipcRenderer.send("File::ExtractAdditionalContent");
     }

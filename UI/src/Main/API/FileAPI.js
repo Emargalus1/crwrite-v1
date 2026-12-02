@@ -3,51 +3,51 @@ const electron = require("electron");
 const path = require('path');
 const fs = require('fs');
 
+async function pickPath(options) {
+    try {
+        const {canceled, filePaths} = await electron.dialog.showOpenDialog(options);
+        return canceled ? null : filePaths[0] ?? null;
+    } catch (error) {
+        console.error("Failed to open file picker:", error);
+        return null;
+    }
+}
+
 class FileAPI {
 
     static Initialize(onLocalMessage) {
-        let execPath = path.dirname(process.execPath);
         let filePath;
-        
-        onLocalMessage('File::OpenFileDialog', function (event) {
-            electron.dialog.showOpenDialog({
-                //defaultPath: path.join(execPath, 'Cutting Code'),
+
+        onLocalMessage('File::OpenFileDialog', async function (event) {
+            const selected = await pickPath({
                 properties: ['openFile', 'treatPackageAsDirectory'],
                 filters: [{ name: "CR Files", extensions: ["crproj"] }]
-            }, function (files) {
-                if (files) {
-                    filePath = String(files);
-                    let error = crwrite.SetCRFile(files[0]);
-                    if (error.length === 0) {
-                        let returnValue = crwrite.GetJobs();
-                        console.log("openfile - returnValue: " + JSON.stringify(returnValue));
-                        event.sender.send("ShowJobSelection", returnValue);
-                    }
-                    else {
-                        event.sender.send("InvalidCRFile", files[0], error);
-                    }
-                }
             });
+            if (!selected || event.sender.isDestroyed()) return;
+
+            filePath = selected;
+            const error = crwrite.SetCRFile(selected);
+            if (error.length === 0) {
+                event.sender.send("ShowJobSelection", crwrite.GetJobs());
+            } else {
+                event.sender.send("InvalidCRFile", selected, error);
+            }
         });
 
-        onLocalMessage('File::PickNewCRFileDirectory', function (event) {
-            electron.dialog.showOpenDialog({
-                properties: ['openDirectory']
-            }, function (directory) {
-                if (directory && directory.length > 0) {
-                    event.reply('File::ResponsePickNewCRFileDirectory', directory[0]);
-                    let fileName = "New File";
-                    filePath = directory[0] + "\\" + fileName + ".crproj";
-                    crwrite.CreateNewCRFile(fileName, directory[0]);
-                    let returnValue = crwrite.GetJobs()
-                    event.sender.send("ShowJobSelection", returnValue);
-                } else {
-                    event.reply('File::ResponsePickNewCRFileDirectory', null);
-                }
-            });
+        onLocalMessage('File::PickNewCRFileDirectory', async function (event) {
+            const directory = await pickPath({properties: ['openDirectory']});
+            if (event.sender.isDestroyed()) return;
+
+            event.reply('File::ResponsePickNewCRFileDirectory', directory);
+            if (!directory) return;
+
+            const fileName = "New File";
+            filePath = path.join(directory, fileName + ".crproj");
+            crwrite.CreateNewCRFile(fileName, directory);
+            event.sender.send("ShowJobSelection", crwrite.GetJobs());
         });
 
-        onLocalMessage('File::UploadFileToCRFile', function (event, fileType) {
+        onLocalMessage('File::UploadFileToCRFile', async function (event, fileType) {
             let filePickerArgs;
             if (fileType === "image") {
                 filePickerArgs = {
@@ -60,17 +60,15 @@ class FileAPI {
                     filters: [{ name: "GCode File", extensions: ["txt", "nc", "gcode"] }]
                 }
             }
-            electron.dialog.showOpenDialog(filePickerArgs, function (files) {
-                if (files) {
-                    filePath = String(files);
-                    let successful = crwrite.AddNewFileToCRFile(filePath, fileType);
-                    if (successful) {
-                        event.sender.send("FileUploadSuccessful", filePath);
-                    } else {
-                        event.sender.send("FileUploadFailed");
-                    }
-                }
-            });
+            const selected = await pickPath(filePickerArgs);
+            if (!selected || event.sender.isDestroyed()) return;
+
+            filePath = selected;
+            if (crwrite.AddNewFileToCRFile(selected, fileType)) {
+                event.sender.send("FileUploadSuccessful", selected);
+            } else {
+                event.sender.send("FileUploadFailed");
+            }
         });
 
         onLocalMessage('File::DoubleClickSetFilePath', function(event, path) {
@@ -87,13 +85,16 @@ class FileAPI {
             event.returnValue = filePath;
         })
 
-        onLocalMessage("File::ExportMachineOutput", function (event, output) {
-            electron.dialog.showSaveDialog({defaultPath: "Machine Output.txt"}, function (filePath) {
-                if (filePath && filePath.length > 0) {
+        onLocalMessage("File::ExportMachineOutput", async function (event, output) {
+            try {
+                const {canceled, filePath} = await electron.dialog.showSaveDialog({defaultPath: "Machine Output.txt"});
+                if (!canceled && filePath && !event.sender.isDestroyed()) {
                     crwrite.ExportMachineOutput(filePath, output);
                 }
-            });
-        })
+            } catch (error) {
+                console.error("Failed to export machine output:", error);
+            }
+        });
 
         onLocalMessage("File::GetManualGCodeFileLines", function (event, filePath) {
             let gcodeLines = crwrite.GetManualGCodeFileLines(filePath);
@@ -105,31 +106,31 @@ class FileAPI {
         });
 
         onLocalMessage('File::OpenGCodeFileDialog', async function (event) {
-            let filePath = null;
-            try {
-                const {canceled, filePaths} = await electron.dialog.showOpenDialog({
-                    properties: ['openFile', 'treatPackageAsDirectory'],
-                    filters: [{ name: "G-Code Files", extensions: ["*"] }]
-                });
-                if (!canceled) {
-                    filePath = filePaths[0] ?? null;
-                }
-            } catch (error) {
-                console.error("Failed to open the G-code file picker:", error);
-            }
+            const selected = await pickPath({
+                properties: ['openFile', 'treatPackageAsDirectory'],
+                filters: [{ name: "G-Code Files", extensions: ["*"] }]
+            });
             if (!event.sender.isDestroyed()) {
-                event.sender.send("GCodeFileSelected", filePath);
+                event.sender.send("GCodeFileSelected", selected);
             }
         });
 
-        onLocalMessage('File::ExtractAdditionalContent', function (event) {
-            let path = electron.dialog.showOpenDialog({ properties: ['openDirectory', 'treatPackageAsDirectory', 'createDirectory'] },
-                function (path) {
-                    if (path) {
-                        electron.shell.openItem(path + "\\.");
-                        event.reply('File::ResponseExtractAdditionalContent', crwrite.ExtractAdditionalContentsInto(path[0]));
-                    }
-                });
+        onLocalMessage('File::ExtractAdditionalContent', async function (event) {
+            const directory = await pickPath({
+                properties: ['openDirectory', 'treatPackageAsDirectory', 'createDirectory']
+            });
+            if (event.sender.isDestroyed()) return;
+
+            const extracted = directory ? crwrite.ExtractAdditionalContentsInto(directory) : null;
+            event.reply('File::ResponseExtractAdditionalContent', extracted);
+            if (directory) {
+                try {
+                    const error = await electron.shell.openPath(directory);
+                    if (error) console.error("Failed to open extraction directory:", error);
+                } catch (error) {
+                    console.error("Failed to open extraction directory:", error);
+                }
+            }
         });
 
         onLocalMessage('File::HasAdditionalContent', function (event) {
