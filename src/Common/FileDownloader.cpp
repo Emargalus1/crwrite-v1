@@ -55,23 +55,28 @@ void FileDownloader::GetFile(const std::string& serverName, const std::string& g
 	request_stream << "GET " << getCommand << " HTTP/1.1\r\n";
 	request_stream << "Host: " << serverName << "\r\n";
 	request_stream << "Accept: */*\r\n";
-	request_stream << "Connection: close\r\n\r\n\rn";
+	request_stream << "Connection: close\r\n\r\n";
 
 	// Send the request.
 	asio::write(socket, request, errorCode);
+	if (errorCode) throw boost::system::system_error(errorCode);
 
 	// Read the response status line.
 	asio::streambuf response;
 	asio::read_until(socket, response, "\r\n", errorCode);
+	if (errorCode) throw boost::system::system_error(errorCode);
 
 	// Check that response is OK.
 	std::istream response_stream(&response);
 	std::string http_version;
 	response_stream >> http_version;
-	unsigned int status_code;
+	unsigned int status_code = 0;
 	response_stream >> status_code;
 	std::string status_message;
 	std::getline(response_stream, status_message);
+	if (!response_stream || http_version != "HTTP/1.1" && http_version != "HTTP/1.0" || status_code != 200) {
+		throw std::runtime_error("Unexpected HTTP download response");
+	}
 
 	// Read the response headers, which are terminated by a blank line.
 	asio::read_until(socket, response, "\r\n\r\n");
