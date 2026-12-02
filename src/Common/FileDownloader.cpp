@@ -4,6 +4,9 @@
 #include <stdexcept>
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
+#include <boost/beast/http.hpp>
+#include <boost/beast/core/flat_buffer.hpp>
+#include <vector>
 
 namespace asio = boost::asio;
 
@@ -14,19 +17,25 @@ using namespace MillLogger;
 
 void FileDownloader::DownloadFile(const URL& url, const fs::path& outFilePath)
 {
-	MILL_LOG("Downloading file: " + url.ToString());
-
-	const std::string serverName = "s3.amazonaws.com";
-	const std::string getCommand = url.ToString().substr(24);
-
-	// TODO: Create directories
-
-	std::ofstream ofs(outFilePath, std::ofstream::out);
-	GetFile(serverName, getCommand, ofs);
+	const std::string prefix = "https://s3.amazonaws.com/";
+	const std::string address = url.ToString();
+	if (address.compare(0, prefix.size(), prefix) != 0 || address.size() == prefix.size()) {
+		throw std::runtime_error("Unsupported download URL");
+	}
+	const std::string target = address.substr(prefix.size() - 1);
+	for (unsigned char ch : target) {
+		if (ch <= 32 || ch >= 127 || ch == '#') throw std::runtime_error("Invalid download request target");
+	}
+	// Do not open or truncate the destination until the HTTP message is complete.
+	const auto body = GetFile("s3.amazonaws.com", target);
+	std::ofstream ofs(outFilePath, std::ios::binary | std::ios::trunc);
+	if (!ofs) throw std::runtime_error("Unable to open download destination");
+	ofs.write(body.data(), static_cast<std::streamsize>(body.size()));
 	ofs.close();
+	if (!ofs) throw std::runtime_error("Unable to write complete download");
 }
 
-void FileDownloader::GetFile(const std::string& serverName, const std::string& getCommand, std::ofstream& outFile)
+std::vector<char> FileDownloader::GetFile(const std::string& serverName, const std::string& getCommand)
 {
 	boost::system::error_code errorCode;
 	asio::io_context ioService;
@@ -49,52 +58,20 @@ void FileDownloader::GetFile(const std::string& serverName, const std::string& g
 	socket.handshake(asio::ssl::stream_base::client, errorCode);
 	if (errorCode) throw boost::system::system_error(errorCode);
 
-	asio::streambuf request;
-	std::ostream request_stream(&request);
-
-	request_stream << "GET " << getCommand << " HTTP/1.1\r\n";
-	request_stream << "Host: " << serverName << "\r\n";
-	request_stream << "Accept: */*\r\n";
-	request_stream << "Connection: close\r\n\r\n";
-
-	// Send the request.
-	asio::write(socket, request, errorCode);
-	if (errorCode) throw boost::system::system_error(errorCode);
-
-	// Read the response status line.
-	asio::streambuf response;
-	asio::read_until(socket, response, "\r\n", errorCode);
-	if (errorCode) throw boost::system::system_error(errorCode);
-
-	// Check that response is OK.
-	std::istream response_stream(&response);
-	std::string http_version;
-	response_stream >> http_version;
-	unsigned int status_code = 0;
-	response_stream >> status_code;
-	std::string status_message;
-	std::getline(response_stream, status_message);
-	if (!response_stream || http_version != "HTTP/1.1" && http_version != "HTTP/1.0" || status_code != 200) {
-		throw std::runtime_error("Unexpected HTTP download response");
+	namespace http = boost::beast::http;
+	http::request<http::empty_body> request(http::verb::get, getCommand, 11);
+	request.set(http::field::host, serverName);
+	request.set(http::field::connection, "close");
+	http::write(socket, request);
+	boost::beast::flat_buffer buffer;
+	http::response_parser<http::vector_body<char>> parser;
+	parser.header_limit(16384);
+	parser.body_limit(32 * 1024 * 1024);
+	http::read_header(socket, buffer, parser);
+	if (parser.get().result() != http::status::ok || (!parser.content_length() && !parser.chunked())) {
+		throw std::runtime_error("Unexpected or unframed HTTP download response");
 	}
-
-	// Read the response headers, which are terminated by a blank line.
-	asio::read_until(socket, response, "\r\n\r\n");
-
-	// Process the response headers.
-	std::string header;
-	while (std::getline(response_stream, header) && header != "\r")
-	{
-	}
-
-	// Write whatever content we already have to output.
-	if (response.size() > 0)
-	{
-		outFile << &response;
-	}
-	// Read until EOF, writing data to output as we go.
-	while (asio::read(socket, response, asio::transfer_at_least(1), errorCode))
-	{
-		outFile << &response;
-	}
+	http::read(socket, buffer, parser);
+	if (!parser.is_done() || parser.get().body().empty()) throw std::runtime_error("Incomplete or empty download");
+	return std::move(parser.get().body());
 }
