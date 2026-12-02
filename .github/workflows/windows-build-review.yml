@@ -149,6 +149,13 @@ jobs:
           if ($grepExit -ne 1) { throw 'Source scan failed' }
           npm pkg delete dependencies.npm
           if ($LASTEXITCODE -ne 0) { throw 'Candidate npm removal failed' }
+          # Revision 31: scoped candidate overrides for reported glob/minimatch advisories.
+          npm view glob@14.0.6 version engines dependencies --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched glob metadata unavailable' }
+          npm view minimatch@11.0.8 version engines --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched minimatch metadata unavailable' }
+          npm pkg set 'overrides.mocha.glob=14.0.6' 'overrides.mocha.minimatch=11.0.8' 'overrides.@electron/universal.minimatch=11.0.8' 'overrides.app-builder-lib.minimatch=11.0.8' 'overrides.glob.minimatch=11.0.8'
+          if ($LASTEXITCODE -ne 0) { throw 'Scoped candidate overrides failed' }
           npm pkg set 'overrides.tar=8.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate tar override failed' }
           npm view tar@8.0.0 version engines --json
