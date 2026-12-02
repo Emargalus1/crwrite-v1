@@ -8,7 +8,67 @@ permissions:
   contents: read
   actions: read
 jobs:
+  integrate:
+    if: github.ref == 'refs/heads/windows-build-review'
+    runs-on: windows-2022
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      revision: ${{ steps.integrate.outputs.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: integrate
+        working-directory: UI
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).devDependencies.electron -eq '45.5.0') {
+            "revision=$env:GITHUB_SHA" >> $env:GITHUB_OUTPUT
+            exit 0
+          }
+          $archive = Join-Path $env:RUNNER_TEMP 'revision32-manifests.zip'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          Invoke-WebRequest -Uri 'https://api.github.com/repos/Emargalus1/crwrite-v1/actions/artifacts/15560007618/zip' -Headers $headers -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'F9C157497CDB7B8A8069D00D16FDFF5969F526F2D9B2A8A7545B20D0841C6CCD') { throw 'Candidate archive digest mismatch' }
+          $extract = Join-Path $env:RUNNER_TEMP 'revision32-extracted'
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract
+          if ((Get-FileHash (Join-Path $extract 'package.json')).Hash -ne '881798DA9FE41733E5B0E21A1BABFCBC14A43E6E512E66CDA60236260D73D789') { throw 'Manifest digest mismatch' }
+          if ((Get-FileHash (Join-Path $extract 'package-lock.json')).Hash -ne '16A20B336466C044DEC11E0A7FF03DEBE6A777555E5F9419E986B7E5D50BA147') { throw 'Lockfile digest mismatch' }
+          Copy-Item (Join-Path $extract 'package.json'),(Join-Path $extract 'package-lock.json') -Destination .
+          $basePath = 'scripts/webpack.base.config.js'
+          $appPath = 'scripts/webpack.app.config.js'
+          $base = Get-Content $basePath -Raw
+          $base = $base.Replace('const FriendlyErrorsWebpackPlugin = require("friendly-errors-webpack-plugin");', '').Replace('            console: true,', '').Replace('new FriendlyErrorsWebpackPlugin({clearConsole: env === "development"})', '')
+          Set-Content $basePath $base -Encoding utf8
+          $app = Get-Content $appPath -Raw
+          Set-Content $appPath ($app.Replace('base(env, app.app)', 'base(env.mode, env.app)')) -Encoding utf8
+          $versionFiles = @('src/Main/API/SupportAPI.js','src/Renderer/components/Modals/Settings/ManualFirmwareUpload/ManualFirmwareUpload.js','src/Renderer/components/Modals/Settings/Software/Software.js','src/Renderer/containers/Milling/Milling.js','src/Renderer/renderApp.js','src/index.js')
+          foreach ($file in $versionFiles) {
+            $source = Get-Content $file -Raw
+            $pattern = "import \{version\} from '([^']+package\.json)';"
+            if ($source -notmatch $pattern) { throw "Expected JSON import missing: $file" }
+            Set-Content $file ($source -replace $pattern, 'import packageMetadata from ''$1''; const {version} = packageMetadata;') -Encoding utf8
+          }
+          $manifest = Get-Content package.json -Raw
+          $manifest = $manifest -replace '"verifyUpdateCodeSignature"\s*:\s*false', '"verifyUpdateCodeSignature": true'
+          Set-Content package.json $manifest -Encoding utf8
+          git add -- package.json package-lock.json $basePath $appPath $versionFiles
+          if ($LASTEXITCODE -ne 0) { throw 'Staging failed' }
+          git -c user.name='CRWrite review' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Integrate audited UI lockfile and verified webpack migrations'
+          if ($LASTEXITCODE -ne 0) { throw 'Commit failed' }
+          $revision = git rev-parse HEAD
+          $auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$env:GH_TOKEN"))
+          Write-Host "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/windows-build-review
+          if ($LASTEXITCODE -ne 0) { throw 'Non-fast-forward or permission failure; no forced push' }
+          "revision=$revision" >> $env:GITHUB_OUTPUT
   review:
+    needs: integrate
     if: github.ref == 'refs/heads/windows-build-review'
     runs-on: windows-2022
     timeout-minutes: 180
@@ -17,6 +77,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ needs.integrate.outputs.revision }}
           submodules: recursive
           persist-credentials: false
       - name: Confirm manufacturer dependency revision
@@ -89,105 +150,11 @@ jobs:
           npm --version
           if ($LASTEXITCODE -ne 0) { throw 'npm unavailable' }
           if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
-      - name: Replay verified candidate manifests in disposable checkout
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: UI
-        shell: pwsh
-        run: |
-          # Revision 33: replay exact audited manifests from revision 32, not floating resolution.
-          $archive = Join-Path $env:RUNNER_TEMP 'revision32-manifests.zip'
-          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          Invoke-WebRequest -Uri 'https://api.github.com/repos/Emargalus1/crwrite-v1/actions/artifacts/15560007618/zip' -Headers $headers -OutFile $archive
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'F9C157497CDB7B8A8069D00D16FDFF5969F526F2D9B2A8A7545B20D0841C6CCD') { throw 'Candidate archive digest mismatch' }
-          $extract = Join-Path $env:RUNNER_TEMP 'revision32-extracted'
-          Expand-Archive -LiteralPath $archive -DestinationPath $extract
-          if ((Get-FileHash (Join-Path $extract 'package.json')).Hash -ne '881798DA9FE41733E5B0E21A1BABFCBC14A43E6E512E66CDA60236260D73D789') { throw 'Manifest digest mismatch' }
-          if ((Get-FileHash (Join-Path $extract 'package-lock.json')).Hash -ne '16A20B336466C044DEC11E0A7FF03DEBE6A777555E5F9419E986B7E5D50BA147') { throw 'Lockfile digest mismatch' }
-          Copy-Item (Join-Path $extract 'package.json'),(Join-Path $extract 'package-lock.json') -Destination .
-          Remove-Item Env:GH_TOKEN
-          $resolveExit = 0
-          git diff --stat -- package.json package-lock.json
-          npm audit --package-lock-only --ignore-scripts --audit-level=high
-          $auditExit = $LASTEXITCODE
-          Write-Host "Candidate audit exit code: $auditExit"
-          if ($resolveExit -eq 0 -and $auditExit -eq 0) {
-            $env:ELECTRON_SKIP_BINARY_DOWNLOAD = '1'
-            # Preserve only audited candidate manifests for manual source review.
-            # No executable, native addon, credentials or installer is exported.
-            $candidateDir = Join-Path $env:RUNNER_TEMP 'crwrite-audited-manifests'
-            New-Item -ItemType Directory -Force $candidateDir | Out-Null
-            Copy-Item package.json,package-lock.json -Destination $candidateDir
-            Get-FileHash (Join-Path $candidateDir 'package.json'),(Join-Path $candidateDir 'package-lock.json') -Algorithm SHA256 | Format-List
-            npm ci --ignore-scripts --no-audit --no-fund
-            $installExit = $LASTEXITCODE
-            Write-Host "Candidate locked installation exit code: $installExit"
-          }
-          if ($resolveExit -eq 0 -and $auditExit -eq 0 -and $installExit -eq 0) {
-            # Revision 20: exercise the audited candidate's webpack configuration only.
-            # No native addon loading, application launch, packaging or publishing.
-            $basePath = 'scripts/webpack.base.config.js'
-            $appPath = 'scripts/webpack.app.config.js'
-            $base = Get-Content $basePath -Raw
-            $base = $base.Replace('const FriendlyErrorsWebpackPlugin = require("friendly-errors-webpack-plugin");', '')
-            $base = $base.Replace('            console: true,', '')
-            $base = $base.Replace('new FriendlyErrorsWebpackPlugin({clearConsole: env === "development"})', '')
-            Set-Content $basePath $base -Encoding utf8
-            $app = Get-Content $appPath -Raw
-            $app = $app.Replace('base(env, app.app)', 'base(env.mode, env.app)')
-            Set-Content $appPath $app -Encoding utf8
-            node -e "const webpack=require('webpack'); const config=require('./scripts/webpack.app.config')({mode:'production',app:'coastrunner'},{}); webpack.validate(config); console.log('Candidate webpack configuration validated')"
-            $configExit = $LASTEXITCODE
-            Write-Host "Candidate webpack configuration validation exit code: $configExit"
-            if ($configExit -eq 0) {
-              # Revision 23: compile in disposable checkout, without launching Electron or packaging.
-              # Revision 26: migrate verified JSON version imports in disposable checkout.
-              $versionFiles = @('src/Main/API/SupportAPI.js','src/Renderer/components/Modals/Settings/ManualFirmwareUpload/ManualFirmwareUpload.js','src/Renderer/components/Modals/Settings/Software/Software.js','src/Renderer/containers/Milling/Milling.js','src/Renderer/renderApp.js','src/index.js')
-              foreach ($file in $versionFiles) {
-                $source = Get-Content $file -Raw
-                $pattern = "import \{version\} from '([^']+package\.json)';"
-                if ($source -notmatch $pattern) { throw "Expected JSON import missing: $file" }
-                $source = $source -replace $pattern, 'import packageMetadata from ''$1''; const {version} = packageMetadata;'
-                Set-Content $file $source
-              }
-              # Revision 25: isolate JS bundling from the unavailable native ABI.
-              # External reference only; no stub, runtime execution, or distributable.
-              $diagnosticConfig = @'
-          const base = require('./webpack.app.config');
-          module.exports = (env, argv) => {
-            const config = base(env, argv);
-            config.externals = [...config.externals, {crwrite: 'commonjs crwrite'}];
-            return config;
-          };
-          '@
-              Set-Content -Path scripts/webpack.diagnostic.config.js -Value $diagnosticConfig
-              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.diagnostic.config.js --env mode=production --env app=coastrunner --stats-error-details
-              $diagnosticExit = $LASTEXITCODE
-              Remove-Item scripts/webpack.diagnostic.config.js
-              Write-Host "Diagnostic JS-only compilation exit code: $diagnosticExit"
-              # Keep the full integration result authoritative.
-              node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
-              $compileExit = $LASTEXITCODE
-              Write-Host "Candidate UI compilation exit code: $compileExit"
-            }
-            git restore -- $basePath $appPath
-            if ($LASTEXITCODE -ne 0) { throw 'Unable to restore diagnostic webpack configuration' }
-          }
-          git restore -- package.json package-lock.json
-          if ($LASTEXITCODE -ne 0) { throw 'Unable to restore committed dependency manifests' }
-          Write-Host 'Candidate changes are diagnostic only; committed lockfile gate remains authoritative.'
-      - name: Retain audited source manifests only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: audited-ui-manifests-review-only
-          path: ${{ runner.temp }}/crwrite-audited-manifests/
-          if-no-files-found: warn
-          retention-days: 7
       - name: Audit locked UI dependencies without lifecycle scripts
         working-directory: UI
         shell: pwsh
         run: |
-          npm audit --package-lock-only --ignore-scripts --audit-level=high
+          npm audit --package-lock-only --ignore-scripts --audit-level=low
           if ($LASTEXITCODE -ne 0) { throw 'UI dependency audit failed; review advisories before compiling UI' }
       - name: Install locked UI dependencies without lifecycle scripts
         env:
@@ -205,3 +172,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependency metadata check failed' }
           # This job deliberately does not load the native module, run Electron,
           # package, publish, or execute any CNC application code.
+      - name: Compile committed UI without launching application
+        working-directory: UI
+        shell: pwsh
+        run: |
+          node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
+          if ($LASTEXITCODE -ne 0) { throw 'Committed UI compilation failed' }
