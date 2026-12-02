@@ -1142,6 +1142,7 @@ class Operations extends React.Component {
 
     selectGCodeFile() {
         ipcRenderer.once('GCodeFileSelected', (event, gCodeFilePath) => {
+            if (!gCodeFilePath) return;
             let gCodeFilePathDisplay = gCodeFilePath;
 
             if (gCodeFilePathDisplay.length > 60) {

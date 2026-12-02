@@ -81,6 +81,7 @@ class ManualFirmwareUpload extends React.Component {
                                 variant="contained"
                                 onClick={ () => {
                                     ipcRenderer.once('GCodeFileSelected', (event, gCodeFilePath) => {
+                                        if (!gCodeFilePath) return;
                                         this.setState({path32m1: gCodeFilePath});
                                     });
                                     ipcRenderer.send('File::OpenGCodeFileDialog');
@@ -116,6 +117,7 @@ class ManualFirmwareUpload extends React.Component {
                                 className={this.props.classes.actionButton}
                                 onClick={ () => {
                                     ipcRenderer.once('GCodeFileSelected', (event, gCodeFilePath) => {
+                                        if (!gCodeFilePath) return;
                                         this.setState({path328p: gCodeFilePath});
                                     });
                                     ipcRenderer.send('File::OpenGCodeFileDialog');

@@ -104,15 +104,22 @@ class FileAPI {
             }
         });
 
-        onLocalMessage('File::OpenGCodeFileDialog', function (event) {
-            electron.dialog.showOpenDialog({
-                properties: ['openFile', 'treatPackageAsDirectory'],
-                filters: [{ name: "G-Code Files", extensions: ["*"] }]
-            }, function (files) {
-                if (files) {
-                    event.sender.send("GCodeFileSelected", files[0]);
+        onLocalMessage('File::OpenGCodeFileDialog', async function (event) {
+            let filePath = null;
+            try {
+                const {canceled, filePaths} = await electron.dialog.showOpenDialog({
+                    properties: ['openFile', 'treatPackageAsDirectory'],
+                    filters: [{ name: "G-Code Files", extensions: ["*"] }]
+                });
+                if (!canceled) {
+                    filePath = filePaths[0] ?? null;
                 }
-            });
+            } catch (error) {
+                console.error("Failed to open the G-code file picker:", error);
+            }
+            if (!event.sender.isDestroyed()) {
+                event.sender.send("GCodeFileSelected", filePath);
+            }
         });
 
         onLocalMessage('File::ExtractAdditionalContent', function (event) {
