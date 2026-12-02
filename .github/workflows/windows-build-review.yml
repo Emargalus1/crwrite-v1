@@ -97,7 +97,7 @@ jobs:
             Get-FileHash UI/app/Backend/crwrite.node -Algorithm SHA256 | Format-List
           }
           # Diagnostic only: runner Node is not Electron and does not establish runtime compatibility.
-      # Only mocked renderer execution. No CNC addon execution, packaging or publishing.
+      # Renderer tests use mocks; x64 native loading checks registration only. No packaging or publishing.
       - name: Check runner Node and npm versions
         working-directory: UI
         shell: pwsh
@@ -187,6 +187,13 @@ jobs:
           $exports | Write-Host
           if (($exports -join "`n") -notmatch 'napi_register_module_v1') { throw 'Expected Node-API registration export missing' }
           Write-Host 'Static Node-API linkage inspection passed; runtime compatibility remains unverified.'
+      - name: Verify x64 addon registration in pinned Electron
+        if: matrix.arch == 'x64'
+        working-directory: UI
+        shell: pwsh
+        run: |
+          & ./node_modules/.bin/electron.cmd ./tests/electron-native-registration.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Windows x64 addon registration failed' }
       - name: Inventory renderer privileges and IPC migration blockers
         working-directory: UI
         shell: pwsh
