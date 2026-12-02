@@ -135,11 +135,6 @@ function Dashboard(props) {
 
     ipcRenderer.removeAllListeners("CRFileDoubleClick");
     ipcRenderer.on("CRFileDoubleClick", (event, path) => {
-        ipcRenderer.send('Logs::LogString', "command line:");
-        ipcRenderer.send('Logs::LogString', path.cl);
-        ipcRenderer.send('Logs::LogString', "working directory:");
-        ipcRenderer.send('Logs::LogString', path.wd);
-
         ipcRenderer.removeAllListeners("Jobs::JobSelected");
         ipcRenderer.on("Jobs::JobSelected", (event) => {
             setNavigateToMilling(true);

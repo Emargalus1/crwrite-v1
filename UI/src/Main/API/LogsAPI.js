@@ -3,6 +3,7 @@ const {open} = require('node:fs/promises');
 const {shell} = require('electron');
 
 const previewLimit = 1024 * 1024;
+const messageLimit = 16 * 1024;
 
 class LogsAPI {
     static Initialize(onLocalMessage) {
@@ -34,7 +35,8 @@ class LogsAPI {
         });
 
         onLocalMessage('Logs::LogString', function (_event, message) {
-            crwrite.LogString(message);
+            if (typeof message !== 'string') return;
+            crwrite.LogString(message.slice(0, messageLimit));
         });
     }
 }
