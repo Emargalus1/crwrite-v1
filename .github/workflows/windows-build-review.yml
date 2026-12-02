@@ -109,8 +109,7 @@ jobs:
         run: |
           node -p "JSON.stringify({node:process.version,abi:process.versions.modules,electron:require('./package.json').devDependencies.electron,webpack:require('./package.json').devDependencies.webpack})"
           if ($LASTEXITCODE -ne 0) { throw 'Dependency metadata check failed' }
-          # This job deliberately does not load the native module, run Electron,
-          # package, publish, or execute any CNC application code.
+          # The renderer fixture later in this job uses no native CNC addon.
       - name: Compile committed UI without launching application
         working-directory: UI
         shell: pwsh
@@ -123,6 +122,12 @@ jobs:
         run: |
           node --test tests/navigation-policy.test.cjs tests/content-security-policy.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Offline renderer policy tests failed' }
+      - name: Run isolated Electron renderer fixture
+        working-directory: UI
+        shell: pwsh
+        run: |
+          & ./node_modules/.bin/electron.cmd ./tests/electron-renderer-smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Electron renderer fixture failed' }
       - name: Offline native binary architecture and bundle smoke checks
         working-directory: UI
         shell: pwsh
