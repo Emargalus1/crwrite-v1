@@ -16,3 +16,7 @@ Status: experimental, not approved for deployment or physical CNC operation.
 ## Revision 8 diagnostic
 
 A read-only-permission CI job audits the UI lockfile on modern Node, then checks locked dependency installation with lifecycle scripts disabled only if the audit passes. It does not execute Electron or publish artifacts. A failed audit is an intentional security gate, not a successful UI compile. Build/UI migration and full security tests remain open.
+
+## Revisions 34–35
+
+Revision 34 integrated the audited lockfile and webpack migrations (5d1486b; run 46789934820), with zero npm audit findings and successful native/UI compilation. Update signature verification was enabled in the manifest; vendor signing and trusted publisher verification remain unverified. Revision 35 removes the temporary write-enabled integration job and adds deny-by-default renderer navigation, redirects, webviews and popup controls with a mock-only Node regression test. This is defense in depth, not renderer isolation: nodeIntegration remains enabled, and firmware IPC accepts renderer-supplied paths and metadata. A narrow preload bridge, validated sender/arguments, firmware authenticity, Windows trust roots, root manifest audit, and exact Electron runtime/architecture compatibility remain release blockers. No application or native addon is executed by this test. Navigation restrictions may affect legitimate links and require offline UX verification.

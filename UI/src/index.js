@@ -1,5 +1,6 @@
 console.time("Startup");
 import {app, BrowserWindow} from 'electron';
+const {restrictNavigation} = require('./Main/NavigationPolicy.cjs');
 const crwrite = require("crwrite");
 import CNCController from './Main/CNCController';
 import Updater from './Main/Updater.js';
@@ -35,6 +36,7 @@ const createWindow = async () => {
         icon: __dirname + '/static/image/coastrunner-icon.ico'
     });
 
+    restrictNavigation(mainWindow.webContents);
     CNCController.Initialize();
  
     mainWindow.webContents.on('crashed', (event, killed) => {
