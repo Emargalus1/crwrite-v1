@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../DesktopBridge';
 import {Paper, Typography, Grid} from '@material-ui/core';
 import {withStyles} from "@material-ui/core/styles";
 import {fade} from "@material-ui/core/styles/colorManipulator";

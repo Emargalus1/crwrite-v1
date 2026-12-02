@@ -1,6 +1,6 @@
 import React from "react";
 import {Grid, Typography, Button} from "@material-ui/core";
-import {ipcRenderer, shell} from "electron";
+import {ipcRenderer, shell} from '../../../../DesktopBridge';
 import FirmwareUpdater from "../../FirmwareUpdater";
 import packageMetadata from '../../../../../../package.json'; const {version} = packageMetadata;
 import Alert from '../../../Modals/Alert';
@@ -8,8 +8,6 @@ import withStyles from "@material-ui/core/styles/withStyles";
 import app from 'app';
 
 
-const os = require('os');
-const releaseRawString = os.release();
 
 const styles = theme => ({
 
@@ -40,8 +38,8 @@ class Software extends React.Component {
     }
 
     checkForMacOS() {
-        let platform = process.platform;
-        const splitStr = releaseRawString.split('.');
+        const {platform, release} = ipcRenderer.sendSync('System::GetInfo');
+        const splitStr = release.split('.');
         const releaseNumber = splitStr[0] + "." + splitStr[1];
         
         if ( ((platform === 'darwin') && (releaseNumber > 17.7)) ) {        // 17.7 is underlying darwin version that maps to MacOS's last 10.13 release
@@ -169,7 +167,7 @@ class Software extends React.Component {
 
             // if (gCodeFilePathDisplay.length > 60) {
             //     gCodeFilePathDisplay = gCodeFilePathDisplay.substr(gCodeFilePathDisplay.length - 60);
-            //     gCodeFilePathDisplay = `...${gCodeFilePathDisplay.substr(gCodeFilePathDisplay.indexOf(path.sep))}`;
+            //     gCodeFilePathDisplay = `...${gCodeFilePathDisplay.substr(gCodeFilePathDisplay.search(/[\\/]/))}`;
             // }
 
             // this.setState({gCodeFilePath: gCodeFilePath, gCodeFilePathDisplay: gCodeFilePathDisplay});

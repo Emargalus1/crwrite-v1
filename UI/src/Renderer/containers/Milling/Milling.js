@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import {ipcRenderer, shell} from 'electron';
+import {ipcRenderer, shell} from '../../DesktopBridge';
 import withStyles from '@material-ui/core/styles/withStyles';
 import StepList from '../../components/StepList';
 import RPMDivergence from '../../components/Modals/RPMDivergence/RPMDivergence';
@@ -8,13 +8,11 @@ import Feedrate from '../../components/Feedrate';
 import StartMilling from '../../components/Modals/StartMilling';
 import Alert from '../../components/Modals/Alert';
 import PopUp from '../../components/Modals/PopUp';
-import path from "path";
 import {Button, Grid, Box, IconButton, LinearProgress, Typography, CircularProgress} from '@material-ui/core';
 import ArrowBackIosRoundedIcon from '@material-ui/icons/ArrowBackIosRounded';
 import {Redirect} from 'react-router-dom';
 import app from 'app';
 import ImageRaw from "../../components/ImageRaw/ImageRaw";
-import logger from 'electron-log';
 import ReactMarkdown from 'react-markdown'
 import packageMetadata from '../../../../package.json'; const {version} = packageMetadata;
 import JobSelection from '../../components/Modals/JobSelection';
@@ -532,7 +530,7 @@ class Milling extends React.Component {
         } else if (!this.state.showAlert) {
             ipcRenderer.once('Jobs::GetProgressResponse', (event, updatedProgress) => {
                 if (updatedProgress.error != null) {
-                    logger.debug("Updating millingProgress from " + this.state.millingProgress + " to -1");
+                    console.debug("Updating millingProgress from " + this.state.millingProgress + " to -1");
                     const nextStep = updatedProgress.error.retry_step ? this.state.selectedStepIndex : 0;
                     this.setState({
                         millingProgress: -1,
@@ -545,10 +543,10 @@ class Milling extends React.Component {
                         milling: false
                     });
                 } else if (updatedProgress.milling === true) {
-                    logger.debug("Updating millingProgress from " + this.state.millingProgress + " to " + updatedProgress.progress.percentage);
+                    console.debug("Updating millingProgress from " + this.state.millingProgress + " to " + updatedProgress.progress.percentage);
                     this.setState({ millingProgress: updatedProgress.progress.percentage });
                 } else if (this.state.milling === true && this.state.millingStartTime.getTime() + 2000 < (new Date()).getTime()) {
-                    logger.debug("Updating millingProgress from " + this.state.millingProgress + " to 100");
+                    console.debug("Updating millingProgress from " + this.state.millingProgress + " to 100");
                     this.setState({
                         millingProgress: 100,
                         showNext: true,
@@ -890,9 +888,9 @@ class Milling extends React.Component {
                         <IconButton onClick={handleNext.bind(component)}>
                             <img
                                 style={{ height: '90px' }}
-                                onMouseOver={e => e.currentTarget.src = path.join(__dirname, './static/img/next_milling_button.png')}
-                                onMouseOut={e => e.currentTarget.src = path.join(__dirname, './static/img/next_milling_button.png')}
-                                src={path.join(__dirname, './static/img/next_milling_button.png')}
+                                onMouseOver={e => e.currentTarget.src = './static/img/next_milling_button.png'}
+                                onMouseOut={e => e.currentTarget.src = './static/img/next_milling_button.png'}
+                                src={'./static/img/next_milling_button.png'}
                             />
                         </IconButton>
                     );
@@ -915,13 +913,13 @@ class Milling extends React.Component {
                             <IconButton onClick={handleFeedPause.bind(component)}>
                                 <img
                                     style={{ height: '80px' }}
-                                    src={path.join(__dirname, imagePath)}
+                                    src={imagePath}
                                 />
                             </IconButton>
                             <IconButton onClick={handleStop.bind(component)}>
                                 <img
                                     style={{ height: '80px' }}
-                                    src={path.join(__dirname, './static/img/stop_circle.png')}
+                                    src={'./static/img/stop_circle.png'}
                                 />
                             </IconButton>
                             <RPMDivergence />

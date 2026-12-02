@@ -1,7 +1,7 @@
 import { Button } from '@material-ui/core'
 import React from 'react'
 import { Save } from '@material-ui/icons'
-import { ipcRenderer } from 'electron'
+import { ipcRenderer } from '../../../../DesktopBridge'
 
 const ExportOutput = (props) => {
 

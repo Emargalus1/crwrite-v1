@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import PropTypes from 'prop-types';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import {Button, Dialog, DialogTitle, DialogContent, Grid, Select, TextField, Typography, LinearProgress, Tabs, Tab} from '@material-ui/core';
 import Raw from '../../ImageRaw/Raw';
 import app from 'app';
@@ -35,7 +35,6 @@ import StopButton from '../../StopButton/StopButton';
 import PauseButton from '../../PauseButton/PauseButton';
 import Timer from './Timer/Timer';
 
-const path = require('path');
 const DEFAULT_COORDINATE_LIMITS = {
     min: {
         inch: -100,
@@ -228,7 +227,7 @@ const RunPauseButton = (props) => {
 //     <IconButton onClick={handleStop}>
 //         <img
 //             style={{ height: '80px' }}
-//             src={path.join(__dirname, './static/img/stop_circle.png')}
+//             src={'./static/img/stop_circle.png'}
 //         />
 //     </IconButton>
 //   )
@@ -1147,7 +1146,7 @@ class Operations extends React.Component {
 
             if (gCodeFilePathDisplay.length > 60) {
                 gCodeFilePathDisplay = gCodeFilePathDisplay.substr(gCodeFilePathDisplay.length - 60);
-                gCodeFilePathDisplay = `...${gCodeFilePathDisplay.substr(gCodeFilePathDisplay.indexOf(path.sep))}`;
+                gCodeFilePathDisplay = `...${gCodeFilePathDisplay.substr(gCodeFilePathDisplay.search(/[\\/]/))}`;
             }
             ipcRenderer.once('File::ResponseGetManualGCodeFileLines', (event, rawGCodes) => {
                 console.log(JSON.stringify(rawGCodes));

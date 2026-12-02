@@ -1,12 +1,11 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import path from 'path';
 import withStyles from '@material-ui/core/styles/withStyles';
 import {Button, Dialog, DialogContent, Fab, DialogTitle, Grid, IconButton, Tab, Tabs, Tooltip} from '@material-ui/core';
 import Operations from './Operations.js';
 import ShuttleSettings from './ShuttleSettings.js';
 import Alert from '../Alert'
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import app from 'app';
 
 const styles = theme => ({
@@ -131,7 +130,7 @@ class Shuttle extends React.Component {
                 >
                     <span>
                         <Fab className={this.props.classes.shuttleButton} onClick={this.props.toggleShuttle} disabled={disabled}>
-                            <img src={path.join(__dirname, app.image.joystick)} style={{ width: '20px', height: '20x' }} />
+                            <img src={app.image.joystick} style={{ width: '20px', height: '20x' }} />
                         </Fab>
                     </span>
                 </Tooltip>

@@ -1,16 +1,11 @@
 import React from "react";
 import { Button, Dialog, DialogContent, DialogActions, Typography, Input } from "@material-ui/core";
-import { IpcRenderer, ipcRenderer } from "electron";
+import { ipcRenderer } from '../../../DesktopBridge';
 
 const PopUpInput = (props) => {
 
     function extractFilename(filepath) {
-        // Extract filename from Windows or macOS filepath
-        const separator = process.platform === 'win32' ? '\\' : '/';
-        const parts = filepath.split(separator);
-        const filenameWithExtension = parts[parts.length - 1];
-      
-        return filenameWithExtension;
+        return filepath.split(/[\\/]/).pop();
     }
       
 

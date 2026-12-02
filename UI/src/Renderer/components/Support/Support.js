@@ -1,7 +1,6 @@
 import React from "react";
 import PropTypes from "prop-types";
-import path from "path";
-import {ipcRenderer, shell} from 'electron';
+import {ipcRenderer, shell} from '../../DesktopBridge';
 import {ClickAwayListener, Fab, Grow, MenuItem, MenuList, Paper, Popper, Tooltip} from "@material-ui/core";
 import {withStyles} from "@material-ui/core/styles";
 import CustomerSupport from '../Modals/CustomerSupport';
@@ -128,16 +127,6 @@ class Support extends React.Component {
 
         }
 
-        function onClickViewManual(event) {
-            var manualPath = path.join(__dirname, app.support.manual);
-            if (process.platform === 'darwin') {
-                manualPath = 'file://' + manualPath;
-            }
-
-            shell.openExternal(manualPath);
-            this.handleCloseMenu(event);
-        }
-
         function onClickVisitSupport(event) {
             shell.openExternal(app.support.link);
             this.handleCloseMenu(event);
@@ -175,7 +164,7 @@ class Support extends React.Component {
                             buttonRef={node => { this.anchor = node }}
 					        id="support"
                         >
-                            <img src={path.join(__dirname, app.image.supportButton)} className={classes.supportImg} />
+                            <img src={app.image.supportButton} className={classes.supportImg} />
                         </Fab>
                     </span>
                 </Tooltip>
@@ -191,7 +180,6 @@ class Support extends React.Component {
                                 <ClickAwayListener onClickAway={this.handleCloseMenu}>
                                     <MenuList>
                                         <MenuItem className={classes.menuItem} onClick={onClickWalkthrough.bind(this)}>'How to' Walkthrough</MenuItem>
-                                        {/* <MenuItem className={classes.menuItem} onClick={onClickViewManual.bind(this)}>{ getManualButton() }</MenuItem> */}
                                         {/* <MenuItem className={classes.menuItem} onClick={onClickVisitSupport.bind(this)}>Visit Helpdesk</MenuItem> */}
                                         {/* <MenuItem className={classes.menuItem} onClick={onClickOpenDialog.bind(this)}>Contact Us</MenuItem> */}
                                         <MenuItem className={classes.menuItem} onClick={onClickShowLogs.bind(this)}>Show Logs</MenuItem>

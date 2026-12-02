@@ -1,7 +1,9 @@
 console.time("Startup");
-import {app, BrowserWindow} from 'electron';
+import {app, BrowserWindow, ipcMain, shell} from 'electron';
+import {platform, release} from 'node:os';
 import {join} from 'path';
 import {pathToFileURL} from 'url';
+const {createLocalIpcRegistrar} = require('./Main/LocalIpc.cjs');
 const {restrictNavigation} = require('./Main/NavigationPolicy.cjs');
 const crwrite = require("crwrite");
 import CNCController from './Main/CNCController';
@@ -23,6 +25,24 @@ unhandled({
 global.sharedObject = {argv: process.argv}
 
 const entryPage = join(__dirname, 'index.html');
+const entryUrl = pathToFileURL(entryPage).href;
+const getContents = () => mainWindow?.webContents;
+const onLocalMessage = createLocalIpcRegistrar(ipcMain, getContents, entryUrl);
+
+onLocalMessage('System::GetInfo', event => {
+    event.returnValue = {platform: platform(), release: release()};
+});
+
+onLocalMessage('System::OpenExternal', async (_event, address) => {
+    if (typeof address !== 'string') return;
+    const url = URL.parse(address);
+    if (!url || url.protocol !== 'https:' || url.username || url.password) return;
+    try {
+        await shell.openExternal(url.href);
+    } catch (error) {
+        console.error('Unable to open external link:', error.message);
+    }
+});
 
 const createWindow = async () => {
     console.time("createWindow");
@@ -33,7 +53,10 @@ const createWindow = async () => {
         minHeight: 710,
         height: 824,
         webPreferences: {
-            nodeIntegration: true
+            preload: join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            sandbox: true,
+            nodeIntegration: false
         },
         autoHideMenuBar: true,
         icon: join(__dirname, 'static/img/coastrunner-icon.ico')
@@ -44,7 +67,7 @@ const createWindow = async () => {
     // Deny Chromium permission grants while renderer isolation is being migrated.
     mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     mainWindow.webContents.session.setPermissionCheckHandler(() => false);
-    CNCController.Initialize(() => mainWindow?.webContents, pathToFileURL(entryPage).href);
+    CNCController.Initialize(getContents, entryUrl);
  
     mainWindow.webContents.on('render-process-gone', (event, details) => {
         // Do not automatically transmit logs or restart machine control.

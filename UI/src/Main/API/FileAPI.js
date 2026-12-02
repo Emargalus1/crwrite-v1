@@ -1,7 +1,6 @@
 const crwrite = require("crwrite");
 const electron = require("electron");
 const path = require('path');
-const fs = require('fs');
 
 async function pickPath(options) {
     try {
@@ -135,13 +134,6 @@ class FileAPI {
 
         onLocalMessage('File::HasAdditionalContent', function (event) {
             event.returnValue = crwrite.HasAdditionalContent();
-        });
-
-        onLocalMessage("File::ReadFile", function (event, fileName) {
-            console.log("Reading file: " + fileName);
-            fs.readFile(fileName, 'utf-8', function (err, data) {
-                event.sender.send('File::FileOpened', data);
-            });
         });
     }
 }

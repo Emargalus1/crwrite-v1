@@ -3,8 +3,7 @@ import PropTypes from 'prop-types';
 import Menu from '../../components/Menu';
 import {Button, Container, Grid, Tooltip, Typography} from "@material-ui/core";
 import withStyles from '@material-ui/core/styles/withStyles';
-import path from "path";
-import {ipcRenderer, shell} from "electron";
+import {ipcRenderer, shell} from '../../DesktopBridge';
 import JobSelection from '../../components/Modals/JobSelection';
 import {Redirect} from 'react-router-dom';
 import SupportCenter from '../../components/Support/SupportCenter';
@@ -250,7 +249,7 @@ function Dashboard(props) {
     function getIcon() {
         if (app.dashboard.logo != "none") {
             return (
-                <img src={path.join(__dirname, app.dashboard.logo)} width="88px" style={{ marginTop: "-44px" }} />
+                <img src={app.dashboard.logo} width="88px" style={{ marginTop: "-44px" }} />
             );
         }
     }

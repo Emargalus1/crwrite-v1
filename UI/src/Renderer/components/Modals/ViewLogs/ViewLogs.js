@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import withStyles from '@material-ui/core/styles/withStyles';
-import {ipcRenderer, shell} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import {Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid} from '@material-ui/core';
 import app from 'app';
 
@@ -25,44 +25,24 @@ const styles = theme => ({
 
 function ViewLogs(props) {
     const { classes, open, onClose } = props;
-    const [logText, setLogText] = React.useState("");
-    const [logFile, setLogFile] = React.useState("");
+    const [logText, setLogText] = React.useState('Loading');
+
+    React.useEffect(() => {
+        if (!open) return;
+        setLogText('Loading');
+
+        function receivePreview(_event, data) {
+            setLogText(data ? data + "\nClick Open/Save to see the full log." : "No logs found.");
+        }
+
+        ipcRenderer.once('Logs::Preview', receivePreview);
+        ipcRenderer.send('Logs::GetPreview');
+        return () => ipcRenderer.removeListener('Logs::Preview', receivePreview);
+    }, [open]);
 
     function handleOpen(event) {
-        var path = logFile;
-        if (process.platform === 'darwin') {
-            path = 'file://' + logFile;
-        }
-
-        shell.openExternal(path);
+        ipcRenderer.send('Logs::OpenLogFile');
         onClose(event);
-    }
-
-    function handleClose(event) {
-        onClose(event);
-    }
-
-    function getLogText() {
-        if (logFile.length === 0) {
-            ipcRenderer.once('Logs::ResponseGetLogFile', (event, newLogFile) => {
-                setLogFile(newLogFile);
-            });
-            ipcRenderer.send("Logs::GetLogFile");
-        } else if (logText.length === 0) {
-            ipcRenderer.removeAllListeners("File::FileOpened");
-            ipcRenderer.on("File::FileOpened", function (event, data) {
-                if (data != null && data.length > 0) {
-                    setLogText(data + "\nClick Open/Save to see the full log.");
-                } else {
-                    setLogText("No logs found.");
-                }
-            });
-            ipcRenderer.send('File::ReadFile', logFile);
-        } else {
-            return logText;
-        }
-
-        return "Loading";
     }
 
     return (
@@ -86,7 +66,7 @@ function ViewLogs(props) {
             </DialogTitle>
             <DialogContent>
                 <br />
-                <textarea type="text" disabled={true} overflow="auto" rows="12" cols="78" value={getLogText()} className={classes.logOutput} />
+                <textarea type="text" disabled={true} overflow="auto" rows="12" cols="78" value={logText} className={classes.logOutput} />
                 <br />
             </DialogContent>
             <DialogActions>
@@ -95,7 +75,7 @@ function ViewLogs(props) {
                         <Button
                             variant="contained"
                             className={classes.cancel}
-                            onClick={handleClose}
+                            onClick={onClose}
                             fullWidth
                         >
                             CLOSE

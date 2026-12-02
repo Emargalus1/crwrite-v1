@@ -1,6 +1,6 @@
 import * as React from 'react';
 import {createMuiTheme, MuiThemeProvider} from '@material-ui/core/styles';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from './DesktopBridge';
 import Routes from './Routes';
 import BottomToolbar from './components/BottomToolbar';
 import Alert from './components/Modals/Alert';

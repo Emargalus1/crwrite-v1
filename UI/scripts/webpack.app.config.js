@@ -1,18 +1,34 @@
-const path = require("path");
-const merge = require("webpack-merge");
-const base = require("./webpack.base.config");
+const path = require('path');
+const base = require('./webpack.base.config');
 
-module.exports = (env, app) => {
+module.exports = env => {
+    const shared = base(env.mode, env.app);
+    const output = {
+        filename: '[name].js',
+        path: path.resolve(__dirname, '../app')
+    };
 
-    return merge(base(env.mode, env.app), {
-        entry: {
-            index: "./src/index.js",
-            app: "./src/Renderer/renderApp.js"
+    return [
+        {
+            ...shared,
+            target: 'electron-main',
+            entry: {index: './src/index.js'},
+            output
         },
-        output: {
-            filename: "[name].js",
-            path: path.resolve(__dirname, "../app")
+        {
+            ...shared,
+            target: 'electron-preload',
+            externals: [],
+            entry: {preload: './src/preload.cjs'},
+            output
+        },
+        {
+            ...shared,
+            target: 'web',
+            node: false,
+            externals: [],
+            entry: {app: './src/Renderer/renderApp.js'},
+            output
         }
-    });
+    ];
 };
-

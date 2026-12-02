@@ -1,8 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import withStyles from '@material-ui/core/styles/withStyles';
-import path from "path";
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import {
     Button,
     Badge,
@@ -210,14 +209,14 @@ class FirmwareUpdater extends React.Component {
                     <React.Fragment>
                         <Grid container spacing={1}>
                             <Grid item xs={3}>
-                                <img src={path.join(__dirname, './static/img/computer.png')} width="128" height="72" style={{ marginTop: '15px' }}/>
+                                <img src={'./static/img/computer.png'} width="128" height="72" style={{ marginTop: '15px' }}/>
                             </Grid>
                             <Grid item xs={6}>
                                 <br/>
                                 <ColoredProgressBar variant="determinate" error={instance.state.error} style={{ height: '30px', marginTop: '5px' }} value={instance.state.uploadStatus} />
                             </Grid>
                             <Grid item xs={3}>
-                                <img src={path.join(__dirname, './static/img/mill.png')} width="90" height="90" />
+                                <img src={'./static/img/mill.png'} width="90" height="90" />
                             </Grid>
                         </Grid>
                     </React.Fragment>

@@ -12,7 +12,7 @@ ReactDOM.render(
 );
 */
 
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from './DesktopBridge';
 
 console.time("renderApp");
 

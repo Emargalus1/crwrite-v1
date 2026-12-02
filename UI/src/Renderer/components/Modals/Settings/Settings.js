@@ -1,9 +1,8 @@
 import React from "react";
 import PropTypes from "prop-types";
 import {Button, Typography, Dialog, DialogContent, Fab, Grid, Tooltip, Badge} from "@material-ui/core";
-import path from "path";
 import {withStyles} from "@material-ui/core/styles";
-import {ipcRenderer} from "electron";
+import {ipcRenderer} from '../../../DesktopBridge';
 import app from 'app';
 import SettingsTabs from './SettingsTabs.js';
 import Operation from './Operation';
@@ -188,8 +187,8 @@ function Settings(props) {
                             size="small"
                             id="settings"
                         >
-                            <img src={path.join(__dirname, app.image.cog)} className={classes.settingsCog} />
-                            <img src={path.join(__dirname, app.image.settingsButton)} className={classes.settingsText}/>
+                            <img src={app.image.cog} className={classes.settingsCog} />
+                            <img src={app.image.settingsButton} className={classes.settingsText}/>
                         </Fab>
                     </Badge>
                 </span>

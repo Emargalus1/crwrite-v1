@@ -4,7 +4,7 @@ import {Button, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Too
 import {withStyles} from "@material-ui/core/styles";
 import app from 'app';
 import HelpIcon from '@material-ui/icons/Help';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../../DesktopBridge';
 
 const styles = theme => ({
     timeoutText: {

@@ -1,7 +1,7 @@
 import React from "react";
 import {Grid, Typography, Button} from "@material-ui/core";
 import {withStyles} from "@material-ui/core/styles";
-import {ipcRenderer} from "electron";
+import {ipcRenderer} from '../../../../DesktopBridge';
 import FirmwareUpdater from "../../FirmwareUpdater";
 import packageMetadata from '../../../../../../package.json'; const {version} = packageMetadata;
 import Alert from '../../../Modals/Alert';

@@ -1,5 +1,5 @@
 import { Button } from '@material-ui/core'
-import { ipcRenderer } from 'electron'
+import { ipcRenderer } from '../../../../DesktopBridge'
 import React, { useEffect, forwardRef, useImperativeHandle } from 'react'
 import { useState } from 'react'
 import Alert from '../../Alert'

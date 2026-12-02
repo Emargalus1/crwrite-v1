@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Grid, Input, Typography, withStyles, Dialog, DialogTitle, DialogContent, DialogActions } from "@material-ui/core";
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 
 const styles = theme => ({
     input: {

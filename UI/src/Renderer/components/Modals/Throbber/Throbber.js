@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ipcRenderer } from 'electron';
+import { ipcRenderer } from '../../../DesktopBridge';
 import PropTypes from 'prop-types';
 import withStyles from '@material-ui/core/styles/withStyles';
 import {CircularProgress, Dialog, DialogContent, Typography} from '@material-ui/core';

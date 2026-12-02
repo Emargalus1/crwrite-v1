@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import withStyles from '@material-ui/core/styles/withStyles';
 import SaveIcon from '@material-ui/icons/Save';
 import app from 'app';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import {Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Typography} from '@material-ui/core';
 import AddJob from '../AddJob/AddJob';
 import Throbber from '../Throbber/Throbber';

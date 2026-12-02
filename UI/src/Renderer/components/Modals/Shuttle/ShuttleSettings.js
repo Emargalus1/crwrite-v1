@@ -1,8 +1,7 @@
 import React from 'react';
 import PropTypes from "prop-types";
 import {Grid, Typography, Button} from '@material-ui/core';
-import path from 'path';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import app from 'app';
 import InputLabel from "@material-ui/core/InputLabel";
 import Input from "@material-ui/core/Input";

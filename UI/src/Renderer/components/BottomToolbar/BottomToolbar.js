@@ -2,7 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import {withStyles} from "@material-ui/core/styles";
 import {AppBar, Button, Grid, Toolbar} from "@material-ui/core";
-import {shell} from "electron";
+import {shell} from '../../DesktopBridge';
 import Status from '../Status';
 import Settings from '../Modals/Settings';
 import CNCChooser from '../Modals/CNCChooser';

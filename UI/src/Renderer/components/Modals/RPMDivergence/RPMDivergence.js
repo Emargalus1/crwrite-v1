@@ -1,7 +1,6 @@
 import React from 'react';
-import path from "path";
 import {IconButton} from '@material-ui/core';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 
 class RPMDivergence extends React.Component {
     constructor(props) {
@@ -164,7 +163,7 @@ class RPMDivergence extends React.Component {
                     <IconButton>
                         <img
                             style={{ height: this.GetIndicatorHeight() }}
-                            src={path.join(__dirname, './static/img/RPM' + this.PickIndicatorColor() + '.png')}
+                            src={'./static/img/RPM' + this.PickIndicatorColor() + '.png'}
                         />
                     </IconButton>
                 </React.Fragment>

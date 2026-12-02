@@ -1,6 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import {ipcRenderer} from 'electron';
+import {ipcRenderer} from '../../../DesktopBridge';
 import {withStyles} from '@material-ui/core/styles';
 import {Typography} from '@material-ui/core';
 import app from 'app';
