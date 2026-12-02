@@ -9,10 +9,26 @@ permissions:
 jobs:
   review:
     if: github.ref == 'refs/heads/windows-build-review'
+    name: Native compatibility (${{ matrix.arch }})
     runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            platform: Win32
+            triplet: x86-windows-static
+            pe-machine: '014c'
+          - arch: x64
+            platform: x64
+            triplet: x64-windows-static
+            pe-machine: '8664'
     timeout-minutes: 180
     env:
       VCPKG_BINARY_SOURCES: clear
+      CRWRITE_VCPKG_TRIPLET: ${{ matrix.triplet }}
+      CRWRITE_CMAKE_PLATFORM: ${{ matrix.platform }}
+      CRWRITE_PE_MACHINE: ${{ matrix['pe-machine'] }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -51,14 +67,16 @@ jobs:
         run: |
           $ports = @(Get-Content vcpkg.txt | Where-Object { $_.Trim() }) + @('boost-beast')
           $ports = $ports | Sort-Object -Unique
-          & ./vcpkg-modern/vcpkg.exe install --triplet x86-windows-static @ports
+          & ./vcpkg-modern/vcpkg.exe install --triplet $env:CRWRITE_VCPKG_TRIPLET @ports
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
       - name: Configure native backend for compatibility assessment
+        if: matrix.arch == 'x86'
         shell: pwsh
         run: |
-          cmake -S src -B build -G "Visual Studio 17 2022" -A Win32 "-DVCPKG_TARGET_TRIPLET=x86-windows-static" "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg-modern/scripts/buildsystems/vcpkg.cmake" "-DOPENSSL_ROOT_DIR=$PWD/vcpkg-modern/installed/x86-windows-static" "-DNODEJS_VERSION=v10.11.0" -DCMAKE_TLS_VERIFY=ON
+          cmake -S src -B build -G "Visual Studio 17 2022" -A $env:CRWRITE_CMAKE_PLATFORM "-DVCPKG_TARGET_TRIPLET=$env:CRWRITE_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg-modern/scripts/buildsystems/vcpkg.cmake" "-DOPENSSL_ROOT_DIR=$PWD/vcpkg-modern/installed/$env:CRWRITE_VCPKG_TRIPLET" "-DNODEJS_VERSION=v10.11.0" -DCMAKE_TLS_VERIFY=ON
           if ($LASTEXITCODE -ne 0) { throw 'Configuration failed' }
       - name: Compile backend only
+        if: matrix.arch == 'x86'
         run: cmake --build build --config Release --target crwrite
       - name: Assess modern Node-API headers in separate native build
         shell: pwsh
@@ -66,7 +84,7 @@ jobs:
           $version = node --version
           if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v(22|24|26)\.\d+\.\d+$') { throw 'Supported runner Node version required' }
           Write-Host "Modern Node header candidate: $version"
-          cmake -S src -B build-modern-node -G "Visual Studio 17 2022" -A Win32 "-DVCPKG_TARGET_TRIPLET=x86-windows-static" "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg-modern/scripts/buildsystems/vcpkg.cmake" "-DOPENSSL_ROOT_DIR=$PWD/vcpkg-modern/installed/x86-windows-static" "-DNODEJS_VERSION=$version" -DCMAKE_TLS_VERIFY=ON
+          cmake -S src -B build-modern-node -G "Visual Studio 17 2022" -A $env:CRWRITE_CMAKE_PLATFORM "-DVCPKG_TARGET_TRIPLET=$env:CRWRITE_VCPKG_TRIPLET" "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg-modern/scripts/buildsystems/vcpkg.cmake" "-DOPENSSL_ROOT_DIR=$PWD/vcpkg-modern/installed/$env:CRWRITE_VCPKG_TRIPLET" "-DNODEJS_VERSION=$version" -DCMAKE_TLS_VERIFY=ON
           $configureExit = $LASTEXITCODE
           Write-Host "Modern Node configure exit code: $configureExit"
           if ($configureExit -ne 0) { throw 'Modern native configuration failed' }
@@ -79,7 +97,7 @@ jobs:
             Get-FileHash UI/app/Backend/crwrite.node -Algorithm SHA256 | Format-List
           }
           # Diagnostic only: runner Node is not Electron and does not establish runtime compatibility.
-      # No application execution, installer creation, publishing, or artifact upload.
+      # Only mocked renderer execution. No CNC addon execution, packaging or publishing.
       - name: Check runner Node and npm versions
         working-directory: UI
         shell: pwsh
@@ -144,7 +162,8 @@ jobs:
           $pe = [BitConverter]::ToInt32($bytes,60)
           if ($pe -lt 64 -or $pe -gt ($bytes.Length - 24)) { throw 'Invalid PE offset' }
           if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550) { throw 'Invalid PE signature' }
-          if ([BitConverter]::ToUInt16($bytes,($pe+4)) -ne 0x14c) { throw 'Native module is not Win32 x86' }
+          $machine = [Convert]::ToUInt16($env:CRWRITE_PE_MACHINE, 16)
+          if ([BitConverter]::ToUInt16($bytes,($pe+4)) -ne $machine) { throw 'Unexpected native PE architecture' }
           foreach ($file in @('app/index.js','app/app.js','app/preload.js')) {
             if (-not (Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "Missing bundle: $file" }
             node --check $file
@@ -157,7 +176,7 @@ jobs:
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'Visual Studio tools unavailable' }
-          $dumpbin = Get-ChildItem (Join-Path $vs 'VC/Tools/MSVC') -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -match 'Hostx64[\\/]x86[\\/]dumpbin.exe$' } | Select-Object -First 1
+          $dumpbin = Get-ChildItem (Join-Path $vs 'VC/Tools/MSVC') -Filter dumpbin.exe -Recurse | Where-Object { $_.FullName -match 'Hostx64[\\/]x64[\\/]dumpbin.exe$' } | Select-Object -First 1
           if (-not $dumpbin) { throw 'dumpbin unavailable' }
           $imports = & $dumpbin.FullName /imports UI/app/Backend/crwrite.node
           if ($LASTEXITCODE -ne 0) { throw 'Native import inspection failed' }
