@@ -156,6 +156,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Patched minimatch metadata unavailable' }
           npm pkg set 'overrides.mocha.glob=14.0.6' 'overrides.mocha.minimatch=11.0.8' 'overrides.@electron/universal.minimatch=11.0.8' 'overrides.app-builder-lib.minimatch=11.0.8' 'overrides.glob.minimatch=11.0.8'
           if ($LASTEXITCODE -ne 0) { throw 'Scoped candidate overrides failed' }
+          # Revision 32: preserve compatible legacy major lines exposed by revision 31.
+          npm view brace-expansion@1.1.21 version --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy brace-expansion unavailable' }
+          npm view minimatch@3.1.4 version --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy minimatch unavailable' }
+          npm view picomatch@2.3.2 version --json
+          if ($LASTEXITCODE -ne 0) { throw 'Patched legacy picomatch unavailable' }
+          npm pkg set 'overrides.brace-expansion@1=1.1.21' 'overrides.minimatch@3=3.1.4' 'overrides.picomatch@2=2.3.2'
+          if ($LASTEXITCODE -ne 0) { throw 'Legacy scoped overrides failed' }
           npm pkg set 'overrides.tar=8.0.0'
           if ($LASTEXITCODE -ne 0) { throw 'Candidate tar override failed' }
           npm view tar@8.0.0 version engines --json
