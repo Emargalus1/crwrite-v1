@@ -2,6 +2,10 @@
 
 module.exports = {
     Initialize(callback) {
+        if (process.env.CRWRITE_TEST_STARTUP_FAILURE === '1') {
+            global.mockStartupFailureInjected = true;
+            throw new Error('Mock backend initialization failed');
+        }
         setTimeout(() => {
             global.mockBackendReady = true;
             callback();

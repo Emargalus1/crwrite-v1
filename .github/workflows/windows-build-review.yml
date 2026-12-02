@@ -161,6 +161,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Mocked startup bundle failed to compile' }
           & ./node_modules/.bin/electron.cmd ./tests/electron-mocked-startup.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Mocked main-process startup failed' }
+          $env:CRWRITE_TEST_STARTUP_FAILURE = '1'
+          & ./node_modules/.bin/electron.cmd ./tests/electron-mocked-startup.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Mocked startup failure handling failed' }
       - name: Offline native binary architecture and bundle smoke checks
         working-directory: UI
         shell: pwsh
