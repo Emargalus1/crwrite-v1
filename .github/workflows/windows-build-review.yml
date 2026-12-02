@@ -68,26 +68,20 @@ jobs:
           cmake -S src -B build-modern-node -G "Visual Studio 17 2022" -A Win32 "-DVCPKG_TARGET_TRIPLET=x86-windows-static" "-DCMAKE_TOOLCHAIN_FILE=$PWD/vcpkg-modern/scripts/buildsystems/vcpkg.cmake" "-DOPENSSL_ROOT_DIR=$PWD/vcpkg-modern/installed/x86-windows-static" "-DNODEJS_VERSION=$version" -DCMAKE_TLS_VERIFY=ON
           $configureExit = $LASTEXITCODE
           Write-Host "Modern Node configure exit code: $configureExit"
+          if ($configureExit -ne 0) { throw 'Modern native configuration failed' }
           if ($configureExit -eq 0) {
             cmake --build build-modern-node --config Release --target crwrite
-            Write-Host "Modern Node native compilation exit code: $LASTEXITCODE"
+            $modernExit = $LASTEXITCODE
+            Write-Host "Modern Node native compilation exit code: $modernExit"
+            if ($modernExit -ne 0) { throw 'Modern native compilation failed' }
+            if (-not (Test-Path UI/app/Backend/crwrite.node)) { throw 'Native module missing after build' }
+            Get-FileHash UI/app/Backend/crwrite.node -Algorithm SHA256 | Format-List
           }
           # Diagnostic only: runner Node is not Electron and does not establish runtime compatibility.
       # No application execution, installer creation, publishing, or artifact upload.
-  ui-review:
-    needs: review
-    if: github.ref == 'refs/heads/windows-build-review'
-    runs-on: windows-2022
-    timeout-minutes: 45
-    defaults:
-      run:
+      - name: Check runner Node and npm versions
         working-directory: UI
         shell: pwsh
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - name: Check runner Node and npm versions
         run: |
           node --version
           if ($LASTEXITCODE -ne 0) { throw 'Node unavailable' }
@@ -95,6 +89,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'npm unavailable' }
           if ((node -p "Number(process.versions.node.split('.')[0])") -lt 22) { throw 'Supported modern build Node required' }
       - name: Assess compatible dependency remediation in disposable checkout
+        working-directory: UI
+        shell: pwsh
         run: |
           # The obsolete beta preset is not referenced by the checked Babel/webpack configs.
           npm pkg delete 'devDependencies.@babel/preset-es2015'
@@ -244,16 +240,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Audit locked UI dependencies without lifecycle scripts
+        working-directory: UI
+        shell: pwsh
         run: |
           npm audit --package-lock-only --ignore-scripts --audit-level=high
           if ($LASTEXITCODE -ne 0) { throw 'UI dependency audit failed; review advisories before compiling UI' }
       - name: Install locked UI dependencies without lifecycle scripts
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        working-directory: UI
+        shell: pwsh
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Locked dependency installation failed' }
       - name: Record native ABI and UI build blockers
+        working-directory: UI
+        shell: pwsh
         run: |
           node -p "JSON.stringify({node:process.version,abi:process.versions.modules,electron:require('./package.json').devDependencies.electron,webpack:require('./package.json').devDependencies.webpack})"
           if ($LASTEXITCODE -ne 0) { throw 'Dependency metadata check failed' }
