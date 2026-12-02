@@ -37,6 +37,10 @@ const createWindow = async () => {
     });
 
     restrictNavigation(mainWindow.webContents);
+    // This local UI uses the native backend, not browser device permissions.
+    // Deny Chromium permission grants while renderer isolation is being migrated.
+    mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    mainWindow.webContents.session.setPermissionCheckHandler(() => false);
     CNCController.Initialize();
  
     mainWindow.webContents.on('render-process-gone', (event, details) => {
