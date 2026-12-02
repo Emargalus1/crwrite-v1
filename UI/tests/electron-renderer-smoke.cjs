@@ -36,18 +36,18 @@ async function smokeTest() {
                 ipcRenderer.once(channel, (_event, value) => resolve(value));
                 ipcRenderer.send(request);
             });
-            window.smokeResult = Promise.all([
+            Promise.all([
                 image.decode(),
                 receive('Smoke::SettingsResponse', 'Smoke::Settings'),
                 receive('Smoke::FileResponse', 'Smoke::OpenFile')
-            ]).then(([, settings, file]) => ({
+            ]).then(([, settings, file]) => ipcRenderer.send('Smoke::Result', {
                 inlineRan: document.body.dataset.inlineRan === 'yes',
                 imageWidth: image.naturalWidth,
                 walkthroughLoaded: typeof ShowDashboardWalkthrough === 'function',
                 overflow: getComputedStyle(document.body).overflow,
                 settings,
                 file
-            }));
+            })).catch(error => ipcRenderer.send('Smoke::Error', String(error)));
         `);
 
         window = new BrowserWindow({
@@ -55,13 +55,19 @@ async function smokeTest() {
             webPreferences: {nodeIntegration: true}
         });
         const contents = window.webContents;
+        contents.on('console-message', (_event, details) => {
+            if (details.level === 'error') console.error('Renderer:', details.message);
+        });
         restrictNavigation(contents);
         const register = createLocalIpcRegistrar(ipcMain, () => contents, pathToFileURL(entry).href);
         register('Smoke::Settings', event => event.reply('Smoke::SettingsResponse', {maxFeedRate: 123}));
         register('Smoke::OpenFile', event => event.reply('Smoke::FileResponse', 'mock-project.crproj'));
 
-        await window.loadFile(entry);
-        const result = await contents.executeJavaScript('window.smokeResult');
+        const rendererResult = new Promise((resolve, reject) => {
+            register('Smoke::Result', (_event, result) => resolve(result));
+            register('Smoke::Error', (_event, message) => reject(new Error(message)));
+        });
+        const [, result] = await Promise.all([window.loadFile(entry), rendererResult]);
         assert.deepEqual(result, {
             inlineRan: false,
             imageWidth: 1,
