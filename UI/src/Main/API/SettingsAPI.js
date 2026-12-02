@@ -2,7 +2,7 @@ import Settings from "../../Common/Models/Settings";
 import APIUtility from "./APIUtility";
 
 var crwrite = require("crwrite");
-var electron = require("electron");
+const {isValidSettingsUpdate} = require("./SettingsValidation.cjs");
 
 export default class SettingsAPI {
 
@@ -45,8 +45,10 @@ export default class SettingsAPI {
             disableLimitCatch,
             enableEditButton
         ) {
-            let settings = new Settings(pauseAfterGCode, enableSlider, maxFeedRate, disableLimitCatch, null, enableEditButton);
-            console.log("SET: " + JSON.stringify(settings));
+            if (!isValidSettingsUpdate(pauseAfterGCode, enableSlider, maxFeedRate, disableLimitCatch, enableEditButton)) {
+                return;
+            }
+            const settings = new Settings(pauseAfterGCode, enableSlider, maxFeedRate, disableLimitCatch, null, enableEditButton);
             crwrite.UpdateSettings(settings);
         });
 
