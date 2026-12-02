@@ -19,6 +19,12 @@ module.exports = {
         global.mockSettingsRequested = true;
         return {enableEditButton: false};
     },
+    UpdateSettings(settings) {
+        (global.mockSettingsUpdates ??= []).push({
+            maxFeedRate: settings.maxFeedRate,
+            enableEditButton: settings.enableEditButton
+        });
+    },
     HasAdditionalContent: () => false,
     ShouldShowWalkthrough: () => false,
     GetAvailableFirmwareUpdates(callback) { callback([]); },

@@ -37,6 +37,25 @@ if (process.env.CRWRITE_TEST_STARTUP_FAILURE === '1') {
                 assert.match(labels, /Guided Mode/);
                 assert.equal(global.mockSettingsRequested, true);
                 console.log('Mocked main startup waited for backend IPC and loaded isolated dashboard');
+                await window.webContents.executeJavaScript(`
+                    new Promise(resolve => {
+                        const bridge = window.crwrite;
+                        const unsubscribe = bridge.subscribe('Settings::GetSettingsResponse', () => {
+                            unsubscribe();
+                            resolve();
+                        });
+                        bridge.send('Settings::UpdateSettings', false, true, -1, false, true);
+                        bridge.send('Settings::UpdateSettings', false, true, 300, false, true);
+                        bridge.send('Settings::UpdateSettings', undefined, undefined, undefined, undefined, false);
+                        // A subsequent request and response confirms delivery of the preceding IPC messages.
+                        bridge.send('Settings::GetSettings');
+                    })
+                `);
+                assert.deepEqual(global.mockSettingsUpdates, [
+                    {maxFeedRate: 300, enableEditButton: true},
+                    {maxFeedRate: undefined, enableEditButton: false}
+                ]);
+                console.log('Mocked backend received only the valid settings updates');
                 app.exit(0);
             } catch (error) {
                 console.error(error);
