@@ -12,7 +12,7 @@ ReactDOM.render(
 );
 */
 
-import {version} from '../../package.json';
+import packageMetadata from '../../package.json'; const {version} = packageMetadata;
 const crwrite = require("crwrite");
 console.time("renderApp");
 
@@ -52,3 +52,4 @@ if (module.hot) {
     module.hot.accept(render);
 }
 console.timeEnd("renderApp");
+

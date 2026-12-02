@@ -4,7 +4,7 @@ const crwrite = require("crwrite");
 import CNCController from './Main/CNCController';
 import Updater from './Main/Updater.js';
 import env from 'env';
-import {version} from '../package.json';
+import packageMetadata from '../package.json'; const {version} = packageMetadata;
 
 const unhandled = require('electron-unhandled');
 console.log(env.name)
@@ -202,3 +202,4 @@ process.on('unhandledRejection', (error, promise) => {
 process.on('uncaughtException', (error) => {
     console.error('Uncaught exception:', error)
 })
+

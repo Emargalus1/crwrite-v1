@@ -1,6 +1,6 @@
 const path = require("path");
 const nodeExternals = require("webpack-node-externals");
-const FriendlyErrorsWebpackPlugin = require("friendly-errors-webpack-plugin");
+
 
 const translateEnvToMode = (env) => {
     if (env === "production") {
@@ -14,7 +14,7 @@ module.exports = (env, app) => {
         target: "electron-renderer",
         mode: translateEnvToMode(env),
         node: {
-            console: true,
+
             __dirname: false,
             __filename: false
         },
@@ -71,7 +71,8 @@ module.exports = (env, app) => {
             ]
         },
         plugins: [
-            new FriendlyErrorsWebpackPlugin({clearConsole: env === "development"})
+            
         ]
     };
 };
+

@@ -16,7 +16,7 @@ import app from 'app';
 import ImageRaw from "../../components/ImageRaw/ImageRaw";
 import logger from 'electron-log';
 import ReactMarkdown from 'react-markdown'
-import {version} from '../../../../package.json';
+import packageMetadata from '../../../../package.json'; const {version} = packageMetadata;
 import JobSelection from '../../components/Modals/JobSelection';
 import TransformToInput from '../../util/TransformToInput';
 import PopUpInput from '../../components/Modals/PopUpInput/PopUpInput';
@@ -1277,3 +1277,4 @@ Milling.propTypes = {
 };
 
 export default withStyles(styles)(Milling);
+

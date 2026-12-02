@@ -4,7 +4,7 @@ const base = require("./webpack.base.config");
 
 module.exports = (env, app) => {
 
-    return merge(base(env, app.app), {
+    return merge(base(env.mode, env.app), {
         entry: {
             index: "./src/index.js",
             app: "./src/Renderer/renderApp.js"
@@ -15,3 +15,4 @@ module.exports = (env, app) => {
         }
     });
 };
+

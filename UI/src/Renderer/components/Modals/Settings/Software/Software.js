@@ -2,7 +2,7 @@ import React from "react";
 import {Grid, Typography, Button} from "@material-ui/core";
 import {ipcRenderer, shell} from "electron";
 import FirmwareUpdater from "../../FirmwareUpdater";
-import {version} from '../../../../../../package.json';
+import packageMetadata from '../../../../../../package.json'; const {version} = packageMetadata;
 import Alert from '../../../Modals/Alert';
 import withStyles from "@material-ui/core/styles/withStyles";
 import { addClasses } from "custom-electron-titlebar/lib/common/dom";
@@ -249,3 +249,4 @@ class Software extends React.Component {
 Software.propTypes = {};
 
 export default withStyles(styles)(Software);
+

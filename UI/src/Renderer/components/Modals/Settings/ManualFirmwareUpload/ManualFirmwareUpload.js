@@ -3,7 +3,7 @@ import {Grid, Typography, Button} from "@material-ui/core";
 import {withStyles} from "@material-ui/core/styles";
 import {ipcRenderer} from "electron";
 import FirmwareUpdater from "../../FirmwareUpdater";
-import {version} from '../../../../../../package.json';
+import packageMetadata from '../../../../../../package.json'; const {version} = packageMetadata;
 import Alert from '../../../Modals/Alert';
 import app from 'app';
 

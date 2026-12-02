@@ -46,7 +46,7 @@
             "target": "nsis",
             "icon": "./app/static/img/coastrunner-icon.ico",
             "publisherName": "Coast Runner",
-            "verifyUpdateCodeSignature": false
+            "verifyUpdateCodeSignature": true
         },
         "linux": {
             "target": "AppImage"
@@ -101,21 +101,20 @@
         "@material-ui/core": "^4.10",
         "@material-ui/icons": "^4.9",
         "@material-ui/lab": "^4.0.0-alpha.60",
-        "axios": "^0.24.0",
+        "axios": "1.21.1",
         "braintree-web-drop-in-react": "^1.2.1",
         "custom-electron-titlebar": "^3.2.0",
-        "dmg-builder": "^22.9.1",
+        "dmg-builder": "26.18.0",
         "electron-log": "^3.0.9",
         "electron-unhandled": "^2.2.0",
-        "electron-updater": "^4.3.5",
+        "electron-updater": "6.8.11",
         "fs": "0.0.1-security",
         "fs-jetpack": "^2.2.3",
         "intro.js": "^3.2.1",
-        "intro.js-react": "^0.2.0",
+        "intro.js-react": "1.0.0",
         "node-localstorage": "^2.1.6",
-        "npm": "^6.14.6",
-        "react": "^16.13.1",
-        "react-dom": "^16.12.0",
+        "react": "16.14.0",
+        "react-dom": "16.14.0",
         "react-hot-loader": "^4.12.18",
         "react-markdown": "^5.0.3",
         "react-router-dom": "^5.1.2",
@@ -126,27 +125,43 @@
     "devDependencies": {
         "@babel/core": "^7.7.7",
         "@babel/preset-env": "^7.7.7",
-        "@babel/preset-es2015": "^7.0.0-beta.53",
         "@babel/preset-react": "^7.7.4",
+        "@electron/notarize": "^2.3.2",
         "babel-loader": "^8.0.0-beta.4",
         "babel-plugin-transform-object-rest-spread": "^7.0.0-beta.3",
         "chai": "^4.1.0",
-        "css-loader": "^1.0.0",
-        "electron": "^5.0.13",
-        "electron-builder": "23.0.3",
-        "electron-mocha": "^6.0.4",
-        "@electron/notarize": "^2.3.2",
-        "friendly-errors-webpack-plugin": "^1.7.0",
-        "mocha": "^5.2.0",
+        "css-loader": "7.1.5",
+        "electron": "45.5.0",
+        "electron-builder": "26.18.0",
+        "mocha": "12.0.3",
         "native-ext-loader": "^2.3.0",
         "node-loader": "^0.6.0",
         "run-script-os": "^1.1.6",
         "source-map-support": "^0.5.16",
-        "spectron": "^3.8.0",
         "style-loader": "^0.21.0",
-        "webpack": "^4.41.5",
-        "webpack-cli": "^3.3.10",
+        "webpack": "5.113.0",
+        "webpack-cli": "^5.1.4",
         "webpack-merge": "^4.2.2",
         "webpack-node-externals": "^1.7.2"
+    },
+    "overrides": {
+        "mocha": {
+            "glob": "14.0.6",
+            "minimatch": "11.0.8"
+        },
+        "@electron/universal": {
+            "minimatch": "11.0.8"
+        },
+        "app-builder-lib": {
+            "minimatch": "11.0.8"
+        },
+        "glob": {
+            "minimatch": "11.0.8"
+        },
+        "brace-expansion@1": "1.1.21",
+        "minimatch@3": "3.1.4",
+        "picomatch@2": "2.3.2",
+        "tar": "8.0.0"
     }
 }
+

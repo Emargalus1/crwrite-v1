@@ -1,6 +1,6 @@
 const crwrite = require("crwrite");
 const electron = require("electron");
-import {version} from '../../../package.json';
+import packageMetadata from '../../../package.json'; const {version} = packageMetadata;
 
 class SupportAPI {
 
@@ -14,3 +14,4 @@ class SupportAPI {
 }
 
 export default SupportAPI;
+
