@@ -49,7 +49,8 @@ jobs:
       - name: Check native dependencies against modern ports
         shell: pwsh
         run: |
-          $ports = Get-Content vcpkg.txt | Where-Object { $_.Trim() }
+          $ports = @(Get-Content vcpkg.txt | Where-Object { $_.Trim() }) + @('boost-beast')
+          $ports = $ports | Sort-Object -Unique
           & ./vcpkg-modern/vcpkg.exe install --triplet x86-windows-static @ports
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
       - name: Configure native backend for compatibility assessment
