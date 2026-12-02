@@ -255,3 +255,5 @@ jobs:
           path: ${{ runner.temp }}/CRWrite-Windows-x64/
           if-no-files-found: error
           retention-days: 7
+
+# The x64 ZIP is a review artifact. Release publishing stays disabled.
