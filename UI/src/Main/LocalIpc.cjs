@@ -1,7 +1,11 @@
 'use strict';
 
 function normalizeEntryUrl(url) {
-    return url.split('#', 1)[0].replace(/^file:\/\/\/([a-z]):\//i,
+    const entry = url.split('#', 1)[0];
+    if (!entry.startsWith('file:')) return entry;
+    // Node and Chromium serialize the tilde in Windows short names differently.
+    const localPath = entry.replace(/%7e/gi, '~');
+    return localPath.replace(/^file:\/\/\/([a-z]):\//i,
         (_match, drive) => `file:///${drive.toUpperCase()}:/`);
 }
 

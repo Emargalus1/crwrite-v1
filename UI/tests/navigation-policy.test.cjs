@@ -50,17 +50,18 @@ test('privileged IPC requires the active local main frame', () => {
     assert.equal(calls[0][1], 'argument');
 });
 
-test('Windows drive letter casing does not change the trusted entry', () => {
-    const mainFrame = {url: 'file:///c:/CRWrite/index.html#dashboard'};
+test('Windows drive casing and short-path tilde encoding does not change the trusted entry', () => {
+    const mainFrame = {url: 'file:///c:/RUNNER~1/index.html#dashboard'};
     const contents = {mainFrame};
     let receive;
     let accepted = 0;
     createLocalIpcRegistrar({on: (_channel, cb) => { receive = cb; }},
-        () => contents, 'file:///C:/CRWrite/index.html')('test', () => accepted++);
+        () => contents, 'file:///C:/RUNNER%7E1/index.html')('test', () => accepted++);
     const event = {sender: contents, senderFrame: mainFrame};
     receive(event);
     for (const url of ['file:///D:/CRWrite/index.html', 'file:///C:/CRWrite/other.html',
-        'file:///C:/CRWrite/index.html?other', 'file://server/C:/CRWrite/index.html']) {
+        'file:///C:/CRWrite/index.html?other', 'file://server/C:/RUNNER~1/index.html', 'file:///C:/RUNNER%257E1/index.html',
+        'file:///C:/RUNNER~1/index.html?other']) {
         mainFrame.url = url;
         receive(event);
     }
