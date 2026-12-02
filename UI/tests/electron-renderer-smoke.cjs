@@ -70,6 +70,14 @@ async function smokeTest() {
         contents.on('console-message', ({level, message}) => {
             if (level === 'error') console.error('Renderer:', message);
         });
+        contents.on('preload-error', (_event, _path, error) => {
+            console.error('Fixture preload failed:', error.message);
+        });
+        ipcMain.on('Smoke::Settings', event => {
+            console.log('Fixture IPC entry:', pathToFileURL(entry).href,
+                'sender:', event.senderFrame?.url,
+                'main frame:', event.senderFrame === contents.mainFrame);
+        });
         restrictNavigation(contents);
         const register = createLocalIpcRegistrar(ipcMain, () => contents, pathToFileURL(entry).href);
         register('Smoke::Settings', event => event.reply('Smoke::SettingsResponse', {maxFeedRate: 123}));

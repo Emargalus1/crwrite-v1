@@ -49,3 +49,20 @@ test('privileged IPC requires the active local main frame', () => {
     assert.equal(calls[0][0], localEvent);
     assert.equal(calls[0][1], 'argument');
 });
+
+test('Windows drive letter casing does not change the trusted entry', () => {
+    const mainFrame = {url: 'file:///c:/CRWrite/index.html#dashboard'};
+    const contents = {mainFrame};
+    let receive;
+    let accepted = 0;
+    createLocalIpcRegistrar({on: (_channel, cb) => { receive = cb; }},
+        () => contents, 'file:///C:/CRWrite/index.html')('test', () => accepted++);
+    const event = {sender: contents, senderFrame: mainFrame};
+    receive(event);
+    for (const url of ['file:///D:/CRWrite/index.html', 'file:///C:/CRWrite/other.html',
+        'file:///C:/CRWrite/index.html?other', 'file://server/C:/CRWrite/index.html']) {
+        mainFrame.url = url;
+        receive(event);
+    }
+    assert.equal(accepted, 1);
+});
