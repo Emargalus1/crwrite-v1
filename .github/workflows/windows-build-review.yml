@@ -217,3 +217,47 @@ jobs:
             if ($LASTEXITCODE -gt 1) { throw 'Privilege inventory failed' }
           }
           Write-Host 'Inventory only: renderer isolation is not certified by this check.'
+      - name: Stage portable Windows x64 test copy
+        if: matrix.arch == 'x64'
+        working-directory: UI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $electron = node -p "require('electron')"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $electron -PathType Leaf)) { throw 'Pinned Electron runtime unavailable' }
+          $portable = Join-Path $env:RUNNER_TEMP 'CRWrite-Windows-x64'
+          New-Item -ItemType Directory -Path $portable | Out-Null
+          Copy-Item (Join-Path (Split-Path $electron) '*') $portable -Recurse
+          $application = Join-Path $portable 'resources/app'
+          New-Item -ItemType Directory -Path $application | Out-Null
+          Copy-Item app, package.json, package-lock.json -Destination $application -Recurse
+          Remove-Item (Join-Path $application 'app/ci-mocked-startup.js')
+          Push-Location $application
+          try {
+            npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+            if ($LASTEXITCODE -ne 0) { throw 'Portable runtime dependency installation failed' }
+            New-Item -ItemType Directory -Path tests | Out-Null
+            Copy-Item "$env:GITHUB_WORKSPACE/UI/tests/electron-native-registration.cjs" tests
+            & (Join-Path $portable 'electron.exe') ./tests/electron-native-registration.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Portable Electron addon registration failed' }
+            Remove-Item tests -Recurse
+          } finally {
+            Pop-Location
+          }
+          @(
+            "CRWrite Windows x64 test copy from commit $env:GITHUB_SHA"
+            'Extract the entire archive before opening electron.exe.'
+            'Keep the CNC disconnected for the first launch. CRWrite attempts to connect automatically when a machine is attached.'
+            'CI verified Electron addon registration without initializing the machine backend.'
+          ) | Set-Content (Join-Path $portable 'START-HERE.txt')
+          $archive = Join-Path $env:RUNNER_TEMP 'CRWrite-Windows-x64.zip'
+          tar.exe -a -cf $archive -C $env:RUNNER_TEMP 'CRWrite-Windows-x64'
+          if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP creation failed' }
+      - name: Save portable Windows x64 test copy
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          path: ${{ runner.temp }}/CRWrite-Windows-x64.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
