@@ -152,6 +152,15 @@ jobs:
         run: |
           & ./node_modules/.bin/electron.cmd ./tests/electron-dashboard-smoke.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Compiled dashboard smoke test failed' }
+      - name: Verify main-process startup with a delayed mock backend
+        if: matrix.arch == 'x64'
+        working-directory: UI
+        shell: pwsh
+        run: |
+          node tests/build-mocked-startup.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Mocked startup bundle failed to compile' }
+          & ./node_modules/.bin/electron.cmd ./tests/electron-mocked-startup.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Mocked main-process startup failed' }
       - name: Offline native binary architecture and bundle smoke checks
         working-directory: UI
         shell: pwsh
