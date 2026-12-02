@@ -117,12 +117,12 @@ jobs:
         run: |
           node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
           if ($LASTEXITCODE -ne 0) { throw 'Committed UI compilation failed' }
-      - name: Offline navigation policy regression test
+      - name: Offline renderer policy regression tests
         working-directory: UI
         shell: pwsh
         run: |
-          node --test tests/navigation-policy.test.cjs
-          if ($LASTEXITCODE -ne 0) { throw 'Offline navigation policy test failed' }
+          node --test tests/navigation-policy.test.cjs tests/content-security-policy.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Offline renderer policy tests failed' }
       - name: Offline native binary architecture and bundle smoke checks
         working-directory: UI
         shell: pwsh
