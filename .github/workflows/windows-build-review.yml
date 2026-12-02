@@ -123,3 +123,20 @@ jobs:
         run: |
           node --test tests/navigation-policy.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Offline navigation policy test failed' }
+      - name: Offline native binary architecture and bundle smoke checks
+        working-directory: UI
+        shell: pwsh
+        run: |
+          $native = 'app/Backend/crwrite.node'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $native))
+          if ($bytes.Length -lt 64 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D) { throw 'Invalid native PE header' }
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ($pe -lt 64 -or $pe -gt ($bytes.Length - 24)) { throw 'Invalid PE offset' }
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 0x4550) { throw 'Invalid PE signature' }
+          if ([BitConverter]::ToUInt16($bytes,($pe+4)) -ne 0x14c) { throw 'Native module is not Win32 x86' }
+          foreach ($file in @('app/index.js','app/app.js')) {
+            if (-not (Test-Path $file) -or (Get-Item $file).Length -eq 0) { throw "Missing bundle: $file" }
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "Bundle syntax check failed: $file" }
+          }
+          Write-Host 'Offline PE architecture and bundle syntax checks passed; no native code executed.'
