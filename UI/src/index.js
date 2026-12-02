@@ -39,16 +39,10 @@ const createWindow = async () => {
     restrictNavigation(mainWindow.webContents);
     CNCController.Initialize();
  
-    mainWindow.webContents.on('crashed', (event, killed) => {
-        let name = "AUTO TICKET";
-        let email = "noemail@noemail.com";
-        let description = "PLEASE FORWARD TO DEV TEAM. Renderer process crashed. ./UI/src/index.js";
-        let includeLogs = true;
-        console.log(`Renderer process crashed, was killed: ${killed}`);
-        // relaunch app
-        crwrite.SendCustomerSupportRequest(name, email, description, version, includeLogs, (error) => {});
-
-        app.exit(0)
+    mainWindow.webContents.on('render-process-gone', (event, details) => {
+        // Do not automatically transmit logs or restart machine control.
+        console.error("Renderer process terminated:", details.reason);
+        app.quit();
     });
     
     mainWindow.webContents.once('dom-ready', () => {
