@@ -7,9 +7,7 @@ const {createLocalIpcRegistrar} = require('./Main/LocalIpc.cjs');
 const {restrictNavigation} = require('./Main/NavigationPolicy.cjs');
 const crwrite = require("crwrite");
 import CNCController from './Main/CNCController';
-import Updater from './Main/Updater.js';
 import env from 'env';
-import packageMetadata from '../package.json'; const {version} = packageMetadata;
 
 const unhandled = require('electron-unhandled');
 console.log(env.name)
@@ -47,7 +45,8 @@ onLocalMessage('System::OpenExternal', async (_event, address) => {
 const createWindow = async () => {
     console.time("createWindow");
     // Create the browser window.
-    mainWindow = new BrowserWindow({
+    const window = new BrowserWindow({
+        show: false,
         minWidth: 1205,
         width: 1375,
         minHeight: 710,
@@ -62,47 +61,39 @@ const createWindow = async () => {
         icon: join(__dirname, 'static/img/coastrunner-icon.ico')
     });
 
-    restrictNavigation(mainWindow.webContents);
-    // This local UI uses the native backend, not browser device permissions.
-    // Deny Chromium permission grants while renderer isolation is being migrated.
-    mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    mainWindow.webContents.session.setPermissionCheckHandler(() => false);
-    CNCController.Initialize(getContents, entryUrl);
- 
-    mainWindow.webContents.on('render-process-gone', (event, details) => {
-        // Do not automatically transmit logs or restart machine control.
+    mainWindow = window;
+    restrictNavigation(window.webContents);
+    window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    window.webContents.session.setPermissionCheckHandler(() => false);
+
+    window.webContents.on('render-process-gone', (_event, details) => {
+        // Do not transmit logs or restart machine control after a crash.
         console.error("Renderer process terminated:", details.reason);
         app.quit();
     });
-    
-    mainWindow.webContents.once('dom-ready', () => {
-        console.log("Finished loading");
-        CNCController.SetWindow(mainWindow);
-
-        if (env.name !== 'development') {
-            // Updater.checkForUpdates();
-        }
-    });
-
-    // and load the index.html of the app.
-    mainWindow.loadFile(entryPage);
-
-    // Open the DevTools.
-    crwrite.LogString("env.name: " + env.name);
-    if (env.name == 'development') {
-        mainWindow.webContents.openDevTools({mode:'undocked'});
-    }
-
-    // Emitted when the window is closed.
-    mainWindow.on('closed', () => {
-        console.log("closed");
-
-        // Dereference the window object, usually you would store windows
-        // in an array if your app supports multi windows, this is the time
-        // when you should delete the corresponding element.
+    window.webContents.once('dom-ready', () => CNCController.SetWindow(window));
+    window.on('closed', () => {
         mainWindow = null;
     });
-    console.timeEnd("createWindow");
+
+    try {
+        await CNCController.Initialize(getContents, entryUrl);
+        if (window.isDestroyed()) return;
+
+        await window.loadFile(entryPage);
+        if (window.isDestroyed()) return;
+        window.show();
+
+        crwrite.LogString("env.name: " + env.name);
+        if (env.name === 'development') {
+            window.webContents.openDevTools({mode: 'undocked'});
+        }
+    } catch (error) {
+        console.error('Unable to start CRWrite:', error);
+        app.quit();
+    } finally {
+        console.timeEnd("createWindow");
+    }
 };
 
 

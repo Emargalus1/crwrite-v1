@@ -47,46 +47,46 @@ function CheckConnectionStatus() {
 
 var connectionStatusIntervalId = null;
 class CRController {
-    static Initialize(getContents, entryUrl) {
+    static async Initialize(getContents, entryUrl) {
         const onLocalMessage = createLocalIpcRegistrar(electron.ipcMain, getContents, entryUrl);
-        crwrite.Initialize(function () {
-            InitializeAPIs(onLocalMessage);
-            let filePath = "";
+        await new Promise(resolve => crwrite.Initialize(resolve));
 
-            if (process.argv.length > 1 && process.argv[1].length > 1) {
-                filePath = process.argv[1];
-                global.job_passed_in = crwrite.SetCRFile(process.argv[1]).length === 0;
+        InitializeAPIs(onLocalMessage);
+        let filePath = "";
+
+        if (process.argv.length > 1 && process.argv[1].length > 1) {
+            filePath = process.argv[1];
+            global.job_passed_in = crwrite.SetCRFile(process.argv[1]).length === 0;
+        }
+
+        onLocalMessage("GetPassedInFilePath", function (event) {
+            const jobPassedIn = global.job_passed_in;
+            global.job_passed_in = false;
+            if (jobPassedIn) {
+                event.reply('ResponseGetPassedInFilePath', filePath);
+            } else {
+                event.reply('ResponseGetPassedInFilePath', null);
             }
-
-            onLocalMessage("GetPassedInFilePath", function (event) {
-                const jobPassedIn = global.job_passed_in;
-                global.job_passed_in = false;
-                if (jobPassedIn) {
-                    event.reply('ResponseGetPassedInFilePath', filePath);
-                } else {
-                    event.reply('ResponseGetPassedInFilePath', null);
-                }
-            });
-
-            onLocalMessage("GetPassedInJobs", function (event) {
-                const value = global.job_passed_in;
-                
-                if (value) {
-                    event.reply('ResponseGetPassedInJobs', crwrite.GetJobs());
-                } else {
-                    event.reply('ResponseGetPassedInJobs', null);
-                }
-            });
-
-            crwrite.InstallDrivers();
-
-            connectionStatusIntervalId = setTimeout(function check_status() {
-                CheckConnectionStatus();
-                connectionStatusIntervalId = setTimeout(check_status, 100);
-            }, 100);
-            
-            globalAny.initialized = true;
         });
+
+        onLocalMessage("GetPassedInJobs", function (event) {
+            const value = global.job_passed_in;
+
+            if (value) {
+                event.reply('ResponseGetPassedInJobs', crwrite.GetJobs());
+            } else {
+                event.reply('ResponseGetPassedInJobs', null);
+            }
+        });
+
+        crwrite.InstallDrivers();
+
+        connectionStatusIntervalId = setTimeout(function check_status() {
+            CheckConnectionStatus();
+            connectionStatusIntervalId = setTimeout(check_status, 100);
+        }, 100);
+
+        globalAny.initialized = true;
     }
 
     static SetWindow(window) {
