@@ -157,3 +157,14 @@ jobs:
           $exports | Write-Host
           if (($exports -join "`n") -notmatch 'napi_register_module_v1') { throw 'Expected Node-API registration export missing' }
           Write-Host 'Static Node-API linkage inspection passed; runtime compatibility remains unverified.'
+      - name: Inventory renderer privileges and IPC migration blockers
+        working-directory: UI
+        shell: pwsh
+        run: |
+          $patterns = @('electron','crwrite','ipcRenderer','remote','nodeIntegration','contextIsolation','ipcMain')
+          foreach ($pattern in $patterns) {
+            Write-Host "Source inventory: $pattern"
+            git grep -n -w $pattern -- src/Renderer src/Main src/index.js
+            if ($LASTEXITCODE -gt 1) { throw 'Privilege inventory failed' }
+          }
+          Write-Host 'Inventory only: renderer isolation is not certified by this check.'
