@@ -5,7 +5,6 @@ import FirmwareUpdater from "../../FirmwareUpdater";
 import packageMetadata from '../../../../../../package.json'; const {version} = packageMetadata;
 import Alert from '../../../Modals/Alert';
 import withStyles from "@material-ui/core/styles/withStyles";
-import { addClasses } from "custom-electron-titlebar/lib/common/dom";
 import app from 'app';
 
 

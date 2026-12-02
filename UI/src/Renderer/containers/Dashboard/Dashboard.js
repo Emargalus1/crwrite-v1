@@ -12,7 +12,6 @@ import Alert from '../../components/Modals/Alert';
 import app from 'app';
 import packageJSON from '../../../../package.json';
 import ItemPanel from '../../components/ItemPanel/ItemPanel';
-const crwrite = require("crwrite");
 
 const styles = theme => ({
     main: {

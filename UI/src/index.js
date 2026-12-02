@@ -32,12 +32,11 @@ const createWindow = async () => {
         width: 1375,
         minHeight: 710,
         height: 824,
-        frame: false,
-        titleBarStyle: 'hidden',
         webPreferences: {
             nodeIntegration: true
         },
-        icon: __dirname + '/static/image/coastrunner-icon.ico'
+        autoHideMenuBar: true,
+        icon: join(__dirname, 'static/img/coastrunner-icon.ico')
     });
 
     restrictNavigation(mainWindow.webContents);

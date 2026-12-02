@@ -2,12 +2,10 @@ import * as React from 'react';
 import {createMuiTheme, MuiThemeProvider} from '@material-ui/core/styles';
 import {ipcRenderer} from 'electron';
 import Routes from './Routes';
-import {Color, Titlebar} from 'custom-electron-titlebar';
 import BottomToolbar from './components/BottomToolbar';
 import Alert from './components/Modals/Alert';
 import app from 'app';
 import './styles/global.scss';
-import os from 'os';
 import BackgroundPhoto from './components/BackgroundPhoto/BackgroundPhoto'
 import packageJSON from '../../package.json'
 
@@ -185,13 +183,6 @@ export default class App extends React.Component {
 
         if (!props.data) {
             document.title = app.titlebar.title;
-
-            let titlebar = new Titlebar({
-                backgroundColor: Color.fromHex('#000000'),
-                icon: app.titlebar.icon,
-                menu: null,
-                titleHorizontalAlignment: "left"
-            });
         }
     }
 
@@ -351,15 +342,6 @@ export default class App extends React.Component {
     }
 
     render() {
-        if (os.platform != 'darwin') {
-            document.getElementsByClassName('window-appicon')[0].style.width = "20px";
-            document.getElementsByClassName('window-appicon')[0].style.height = "20px";
-            document.getElementsByClassName('window-appicon')[0].style.backgroundSize = "20px 20px";
-            document.getElementsByClassName('window-appicon')[0].style.marginLeft = "5px";
-        } else {
-            document.getElementsByClassName('window-title')[0].style.marginLeft = "55px";
-        }
-        console.log(this.state.open)
         return (
             <React.Fragment>
                 <MuiThemeProvider theme={theme}>

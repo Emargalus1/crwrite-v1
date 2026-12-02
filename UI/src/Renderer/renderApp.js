@@ -12,22 +12,14 @@ ReactDOM.render(
 );
 */
 
-import packageMetadata from '../../package.json'; const {version} = packageMetadata;
-const crwrite = require("crwrite");
+import {ipcRenderer} from 'electron';
+
 console.time("renderApp");
 
 window.onerror = function(message, source, lineno, colno, error) {
-    let errorDetails = `Error: ${message}\n` + `Source: ${source}\n` + `Line: ${lineno}\n` + `Column: ${colno}\n` + `Error object: ${JSON.stringify(error)}`;
-    let name = "AUTO TICKET";
-    let email = "noemail@noemail.com";
-    let description = "PLEASE FORWARD TO DEV TEAM. Renderer process error. ./UI/src/Renderer/renderApp.js\n\n" + errorDetails;
-    let includeLogs = true;
-
-    crwrite.LogString(errorDetails);
-
-    // crwrite.SendCustomerSupportRequest(name, email, description, version, includeLogs, (error) => {});
+    const details = error?.stack ?? message;
+    ipcRenderer.send('Logs::LogString', `Renderer error at ${source}:${lineno}:${colno}: ${details}`);
 };
-
 
 import React from 'react';
 import ReactDOM from 'react-dom';
