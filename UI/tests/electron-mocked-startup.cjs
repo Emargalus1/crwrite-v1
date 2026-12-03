@@ -56,6 +56,35 @@ if (process.env.CRWRITE_TEST_STARTUP_FAILURE === '1') {
                     {maxFeedRate: undefined, enableEditButton: false}
                 ]);
                 console.log('Mocked backend received only the valid settings updates');
+                await window.webContents.executeJavaScript(`
+                    (async () => {
+                        const buttons = () => [...document.querySelectorAll('button')];
+                        buttons().find(button => button.textContent.includes('(Select)')).click();
+                        let list;
+                        for (let i = 0; i < 100 && !list; i++) {
+                            await new Promise(resolve => setTimeout(resolve, 20));
+                            list = document.querySelector('[role="dialog"] select');
+                        }
+                        if (!list || list.options.length !== 1) throw new Error('Mock mill was not displayed');
+                        const select = buttons().find(button => button.textContent.trim() === 'SELECT');
+                        if (!select.disabled) throw new Error('Mill selection was enabled before a row was chosen');
+                        list.value = '0';
+                        list.dispatchEvent(new Event('change', {bubbles: true}));
+                        select.click();
+
+                        const bridge = window.crwrite;
+                        await new Promise(resolve => {
+                            const unsubscribe = bridge.subscribe('CNC::GetAvailableCNCsResponse', () => {
+                                unsubscribe();
+                                resolve();
+                            });
+                            bridge.send('CNC::ChooseCNC', 'unlisted-port', 'mock-cr1');
+                            bridge.send('CNC::GetAvailableCNCs');
+                        });
+                    })()
+                `);
+                assert.deepEqual(global.mockMillSelections, [[String.raw`\\.\COM9`, 'mock-cr1']]);
+                console.log('Mill chooser forwarded only the selected enumerated port to the mocked backend');
                 app.exit(0);
             } catch (error) {
                 console.error(error);

@@ -9,8 +9,13 @@ class CNCMillAPI {
             var availableCNCMills = crwrite.GetAvailableCNCMills();
             event.reply("CNC::GetAvailableCNCsResponse", availableCNCMills);
         });
-        onLocalMessage('CNC::ChooseMill', function (event, path, serialNumber) {
-            crwrite.SelectCNCMill(path, serialNumber);
+        onLocalMessage('CNC::ChooseCNC', function (_event, path, serialNumber) {
+            if (typeof path !== 'string' || typeof serialNumber !== 'string') return;
+
+            const mill = crwrite.GetAvailableCNCMills().find(
+                candidate => candidate.path === path && candidate.serial_number === serialNumber
+            );
+            if (mill) crwrite.SelectCNCMill(mill.path, mill.serial_number);
         });
 
         onLocalMessage('CNC::Jog', function (event, direction, continuous, distance_mm) {
