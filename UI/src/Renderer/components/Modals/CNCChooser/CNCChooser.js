@@ -47,7 +47,11 @@ function CNCChooser(props) {
 
             setAvailableCNCs(available);
             const current = available.findIndex(mill => mill.selected);
-            setSelectedCNC(current === -1 ? '' : String(current));
+            if (available.length === 1) {
+                setSelectedCNC('0');
+            } else {
+                setSelectedCNC(current === -1 ? '' : String(current));
+            }
             setOpen(true);
         });
         ipcRenderer.send("CNC::GetAvailableCNCs");
@@ -102,6 +106,7 @@ function CNCChooser(props) {
                 <DialogContent>
                     <Typography>{app.chooser.select}</Typography>
                     <select size="5" onChange={handleSelectCNC} className={classes.cncList} value={selectedCNC}>
+                        {availableCNCs?.length > 1 && <option value="" disabled>Choose a mill</option>}
                         {getCNCOptions()}
                     </select>
                     <br />

@@ -67,9 +67,9 @@ if (process.env.CRWRITE_TEST_STARTUP_FAILURE === '1') {
                         }
                         if (!list || list.options.length !== 1) throw new Error('Mock mill was not displayed');
                         const select = buttons().find(button => button.textContent.trim() === 'SELECT');
-                        if (!select.disabled) throw new Error('Mill selection was enabled before a row was chosen');
-                        list.value = '0';
-                        list.dispatchEvent(new Event('change', {bubbles: true}));
+                        if (list.value !== '0' || select.disabled) {
+                            throw new Error('The only mill was shown but could not be confirmed');
+                        }
                         select.click();
 
                         const bridge = window.crwrite;
