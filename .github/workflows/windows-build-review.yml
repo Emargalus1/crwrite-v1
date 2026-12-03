@@ -147,6 +147,17 @@ jobs:
         shell: pwsh
         run: node scripts/offline-grbl-simulator.cjs
 
+      - name: Build standalone simulation-only browser preview
+        working-directory: UI
+        shell: pwsh
+        run: |
+          node scripts/build-simulation-preview.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Preview generation failed' }
+          node --check simulation-preview/preview.js
+          if ($LASTEXITCODE -ne 0) { throw 'Preview syntax check failed' }
+          $files = @(Get-ChildItem simulation-preview -File | Select-Object -ExpandProperty Name | Sort-Object)
+          if (($files -join ',') -ne 'index.html,preview.css,preview.js') { throw 'Unexpected preview contents' }
+
       - name: Offline renderer policy regression tests
         working-directory: UI
         shell: pwsh
