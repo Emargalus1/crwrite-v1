@@ -61,6 +61,34 @@ async function checkDashboard() {
             })
         `);
         assert.equal(rejected, true);
+        const simulation = await contents.executeJavaScript(`
+            (async () => {
+                const wait = async (fn) => {
+                    for(let i=0;i<100;i++){const v=fn();if(v)return v;await new Promise(r=>setTimeout(r,20));}
+                    throw Error('Simulation UI timeout');
+                };
+                const button = text => [...document.querySelectorAll('button')].find(b=>b.textContent.trim()===text);
+                const original = await wait(()=>button('Offline Simulation'));
+                if(original.disabled) throw Error('Offline preview unavailable');
+                original.click();
+                const input = await wait(()=>document.querySelector('input[aria-label="Load G-code for simulation"]'));
+                const transfer = new DataTransfer();
+                transfer.items.add(new File(['G21\\nG90\\nG0 X2 Y3 Z4\\nG1 X5 F100\\nM30'],'preview.nc'));
+                input.files=transfer.files;
+                input.dispatchEvent(new Event('change',{bubbles:true}));
+                await wait(()=>document.body.textContent.includes('0 / 2 moves'));
+                button('Start / Resume').click();
+                await wait(()=>document.body.textContent.includes('2 / 2 moves'));
+                if(!document.body.textContent.includes('X: 5.000 mm | Y: 3.000 mm | Z: 4.000 mm'))throw Error('Wrong preview coordinates');
+                button('Stop / Reset').click();
+                await wait(()=>document.body.textContent.includes('0 / 2 moves'));
+                button('Close preview').click();
+                await wait(()=>!document.querySelector('input[aria-label="Load G-code for simulation"]'));
+                return true;
+            })()
+        `);
+        assert.equal(simulation,true);
+        console.log('Offline simulation file load, playback, coordinates and reset passed');
         const dialogText = await contents.executeJavaScript(`
             (async () => {
                 const waitFor = async (find, description) => {
