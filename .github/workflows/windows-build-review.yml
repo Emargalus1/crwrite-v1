@@ -142,6 +142,11 @@ jobs:
         run: |
           node node_modules/webpack-cli/bin/cli.js --config scripts/webpack.app.config.js --env mode=production --env app=coastrunner --stats-error-details
           if ($LASTEXITCODE -ne 0) { throw 'Committed UI compilation failed' }
+      - name: Run isolated offline G-code simulator self-tests
+        working-directory: UI
+        shell: pwsh
+        run: node scripts/offline-grbl-simulator.cjs
+
       - name: Offline renderer policy regression tests
         working-directory: UI
         shell: pwsh
