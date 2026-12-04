@@ -128,7 +128,7 @@ void MillingManager::RunGCode(const MillConnection::Ptr& pConnection, const std:
 
 void MillingManager::CheckForError(MillConnection::Ptr pConnection) noexcept
 {
-    if (pConnection == nullptr) {
+    if (pConnection == nullptr || !pConnection->IsConnected()) {
         return;
     }
 
