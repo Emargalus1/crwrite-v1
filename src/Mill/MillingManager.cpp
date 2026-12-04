@@ -60,8 +60,8 @@ bool MillingManager::BusyOrDisconnected(const MillConnection::Ptr pConnection) c
         return true;
     }
 
-    if (pConnection == nullptr) {
-        MILL_LOG("No connection available!");
+    if (pConnection == nullptr || !pConnection->IsConnected()) {
+        MILL_LOG("No active connection available!");
         return true;
     }
     return false;
