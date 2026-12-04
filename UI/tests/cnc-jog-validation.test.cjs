@@ -54,3 +54,36 @@ test('mock backend exception does not latch jogging flag', () => {
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].direction, 'RIGHT');
 });
+
+test('all six supported jog directions dispatch with numeric distance', () => {
+    for (const direction of ['UP', 'DOWN', 'LEFT', 'RIGHT', 'PLUNGE', 'RETRACT']) {
+        const f = fixture();
+        f.jog(direction, false, 2.5);
+        assert.equal(f.calls.length, 1);
+        assert.equal(f.calls[0].direction, direction);
+        assert.equal(f.calls[0].distance_mm, 2.5);
+        assert.equal(f.calls[0].continuous, false);
+    }
+});
+
+test('continuous jog duplicate suppression and cancellation', () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].continuous, true);
+    f.cancel();
+    assert.equal(f.calls[1], 'cancel');
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls[2].direction, 'DOWN');
+});
+
+test('invalid requests do not block a subsequent valid jog', () => {
+    const f = fixture();
+    f.jog('UP', false, '2mm');
+    f.jog('UP', false, {});
+    f.jog('UP', false, '0');
+    f.jog('UP', false, ' 0.25 ');
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].distance_mm, 0.25);
+});
