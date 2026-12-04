@@ -21,15 +21,20 @@ class CNCMillAPI {
         onLocalMessage('CNC::Jog', function (event, direction, continuous, distance_mm) {
             if (!jogging) {
                 try {
-                    const parsed_distance = parseFloat(distance_mm);
-
-                    jogging = true;
+                    if (!["UP", "DOWN", "LEFT", "RIGHT", "PLUNGE", "RETRACT"].includes(direction)) return;
+                    if (typeof continuous !== "boolean") return;
+                    if (typeof distance_mm !== "number" &&
+                        (typeof distance_mm !== "string" || !/^\d+(?:\.\d+)?$/.test(distance_mm.trim()))) return;
+                    const parsed_distance = Number(distance_mm);
+                    if (!Number.isFinite(parsed_distance) || parsed_distance < 0) return;
+                    if (!continuous && parsed_distance === 0) return;
 
                     crwrite.Jog({
                         direction: direction,
                         continuous: continuous,
                         distance_mm: parsed_distance
                     });
+                    jogging = true;
                 } catch (_) {
 
                 }
