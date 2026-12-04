@@ -34,6 +34,8 @@ bool MillingManager::MillOperationAsync(MillConnection::Ptr pConnection, const C
     }
 
     if (m_thread.joinable()) { m_thread.join(); }
+    // Loading a job or joining a previous worker may outlast the connection.
+    if (BusyOrDisconnected(pConnection)) { return false; }
     m_inProgress.store(true, std::memory_order_release);
     m_ManualOperation.store(false, std::memory_order_release);
     m_thread = std::thread(&MillingManager::Thread_MillOperation, this, pConnection, pOperation);
@@ -46,6 +48,8 @@ bool MillingManager::RunAsyncGCodeBatch(MillConnection::Ptr pConnection, std::ve
     if (BusyOrDisconnected(pConnection)) { return false; }
 
     if (m_thread.joinable()) { m_thread.join(); }
+    // Loading a job or joining a previous worker may outlast the connection.
+    if (BusyOrDisconnected(pConnection)) { return false; }
     m_inProgress.store(true, std::memory_order_release);
     m_ManualOperation.store(true, std::memory_order_release);
 
