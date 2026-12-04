@@ -47,14 +47,17 @@ class CNCMillAPI {
         });
 
         onLocalMessage('CNC::ExecuteCommand', function (event, command) {
+            if (typeof command !== 'string' || command.trim().length === 0) return;
             crwrite.ExecuteCommand(command);
         });
 
         onLocalMessage('CNC::ExecuteRealtime', function (event, command) {
+            if (typeof command !== 'string' || command.length !== 1 || command.charCodeAt(0) > 255) return;
             crwrite.ExecuteRealtime(command.charCodeAt(0));
         });
 
         onLocalMessage('CNC::SetManualEntryMode', function (event, manualEntryModeFlag) {
+            if (typeof manualEntryModeFlag !== 'boolean') return;
             crwrite.SetManualEntryMode(manualEntryModeFlag);
         });
 
