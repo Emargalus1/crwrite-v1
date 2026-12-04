@@ -177,7 +177,8 @@ MillingStatus MillingManager::GetMillingStatus(MillConnection::Ptr pConnection, 
             m_error.reset();
         }
 
-        m_inProgress.store(false, std::memory_order_release);
+        // Only the milling worker may clear its active flag after it exits.
+        // Status polling must not mark a still-running worker as finished.
         return MillingStatus::Failed(retError);
     }
 
