@@ -2,6 +2,7 @@ import * as React from 'react';
 import {createMuiTheme, MuiThemeProvider} from '@material-ui/core/styles';
 import {ipcRenderer} from './DesktopBridge';
 import Routes from './Routes';
+import OfflineSimulation from './OfflineSimulation';
 import BottomToolbar from './components/BottomToolbar';
 import Alert from './components/Modals/Alert';
 import app from 'app';
@@ -161,6 +162,7 @@ export default class App extends React.Component {
     constructor(props) {
         super(props);
         this.state = {
+            simulationOpen: false,
             cncMillStatus: 0,
             millingInProgress: false,
             firmware: null,
@@ -306,6 +308,7 @@ export default class App extends React.Component {
     }
 
     updateStatus(event, newConnectionStatus, newMillingStatus) {
+        if (newConnectionStatus !== 0 || newMillingStatus) this.setState({simulationOpen:false});
         if (newConnectionStatus != this.state.cncMillStatus || newMillingStatus != this.state.millingInProgress) {
             if (newConnectionStatus == 2 || newConnectionStatus == "refresh") {
                 if (newConnectionStatus == "refresh") {
@@ -353,6 +356,8 @@ export default class App extends React.Component {
                         onCancel={(event) => {}}
                     />
 
+                    <button type="button" style={{position:'fixed',top:40,right:16,zIndex:1000}} disabled={this.state.cncMillStatus !== 0 || this.state.millingInProgress} onClick={()=>this.setState({simulationOpen:true})}>Offline Simulation</button>
+                    <OfflineSimulation open={this.state.simulationOpen && this.state.cncMillStatus === 0 && !this.state.millingInProgress} onClose={()=>this.setState({simulationOpen:false})}/>
                     <Routes 
                         status={this.state.cncMillStatus} 
                         showOperationsWindow={this.state.showOperationsWindow}
