@@ -119,7 +119,7 @@ void MillingManager::RunGCode(const MillConnection::Ptr& pConnection, const std:
     }
 
     if (optionalError.has_value()) {
-        MILL_LOG("Error message: " + m_error.value().description);
+        MILL_LOG("Error message: " + optionalError.value().description);
     }
 
     m_inProgress.store(false, std::memory_order_release);
