@@ -158,6 +158,28 @@ jobs:
           $files = @(Get-ChildItem simulation-preview -File | Select-Object -ExpandProperty Name | Sort-Object)
           if (($files -join ',') -ne 'index.html,preview.css,preview.js') { throw 'Unexpected preview contents' }
 
+      - name: Test standalone preview in isolated Chromium
+        working-directory: UI
+        shell: pwsh
+        run: |
+          & ./node_modules/.bin/electron.cmd ./tests/standalone-preview-smoke.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone browser interaction tests failed' }
+      - name: Record standalone preview provenance and hashes
+        if: matrix.arch == 'x64'
+        working-directory: UI
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          Get-ChildItem simulation-preview -File | Sort-Object Name | Get-FileHash -Algorithm SHA256 | Format-List
+      - name: Save standalone browser-only review artifact
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: CRWrite-Standalone-Preview
+          path: UI/simulation-preview/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Offline renderer policy regression tests
         working-directory: UI
         shell: pwsh
