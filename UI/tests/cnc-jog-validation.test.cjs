@@ -10,7 +10,10 @@ function fixture() {
     let fail = false;
     const backend = {
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
-        CancelJog() { calls.push('cancel'); }
+        CancelJog() { calls.push('cancel'); },
+        ExecuteCommand(value) { calls.push(['command', value]); },
+        ExecuteRealtime(value) { calls.push(['realtime', value]); },
+        SetManualEntryMode(value) { calls.push(['manual', value]); }
     };
     const source = fs.readFileSync(path.join(__dirname, '../src/Main/API/CNCMillAPI.js'), 'utf8')
         .replace('import APIUtility from "./APIUtility";', '')
@@ -20,7 +23,8 @@ function fixture() {
         register(name, handler) { handlers.set(name, handler); }
     });
     return {calls, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
-        cancel() { handlers.get('CNC::CancelJog')({}); }};
+        cancel() { handlers.get('CNC::CancelJog')({}); },
+        dispatch(name, value) { handlers.get('CNC::' + name)({}, value); }};
 }
 
 test('malformed jog requests never reach mock backend', () => {
@@ -86,4 +90,21 @@ test('invalid requests do not block a subsequent valid jog', () => {
     f.jog('UP', false, ' 0.25 ');
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].distance_mm, 0.25);
+});
+
+test('malformed command and mode inputs never reach mock backend', () => {
+    const f = fixture();
+    for (const value of [null, undefined, 42, {}, '', '   ']) f.dispatch('ExecuteCommand', value);
+    for (const value of [null, undefined, 42, {}, '', 'ab', '\u0100']) f.dispatch('ExecuteRealtime', value);
+    for (const value of [null, undefined, 0, 1, 'true', {}]) f.dispatch('SetManualEntryMode', value);
+    assert.equal(f.calls.length, 0);
+});
+
+test('valid command and mode inputs retain their dispatch representation', () => {
+    const f = fixture();
+    f.dispatch('ExecuteCommand', 'G21');
+    f.dispatch('ExecuteRealtime', '?');
+    f.dispatch('SetManualEntryMode', true);
+    f.dispatch('SetManualEntryMode', false);
+    assert.deepEqual(f.calls, [['command', 'G21'], ['realtime', 63], ['manual', true], ['manual', false]]);
 });
