@@ -8,9 +8,10 @@ function fixture() {
     const handlers = new Map();
     const calls = [];
     let fail = false;
+    let cancelFails = false;
     const backend = {
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
-        CancelJog() { calls.push('cancel'); },
+        CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
         ExecuteRealtime(value) { calls.push(['realtime', value]); },
         SetManualEntryMode(value) { calls.push(['manual', value]); }
@@ -22,7 +23,7 @@ function fixture() {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
         register(name, handler) { handlers.set(name, handler); }
     });
-    return {calls, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
         dispatch(name, value) { handlers.get('CNC::' + name)({}, value); }};
 }
@@ -107,4 +108,18 @@ test('valid command and mode inputs retain their dispatch representation', () =>
     f.dispatch('SetManualEntryMode', true);
     f.dispatch('SetManualEntryMode', false);
     assert.deepEqual(f.calls, [['command', 'G21'], ['realtime', 63], ['manual', true], ['manual', false]]);
+});
+
+test('failed cancellation does not authorize another jog; successful retry permits recovery', () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 2);
+    f.cancelFails(false);
+    f.cancel();
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 4);
+    assert.equal(f.calls[3].direction, 'DOWN');
 });
