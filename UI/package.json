@@ -147,16 +147,16 @@
     "overrides": {
         "mocha": {
             "glob": "14.0.6",
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.11"
         },
         "@electron/universal": {
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.11"
         },
         "app-builder-lib": {
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.11"
         },
         "glob": {
-            "minimatch": "11.0.8"
+            "minimatch": "11.0.11"
         },
         "brace-expansion@1": "1.1.21",
         "minimatch@3": "3.1.4",
