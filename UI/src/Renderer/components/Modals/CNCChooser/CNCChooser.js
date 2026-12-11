@@ -31,12 +31,12 @@ function CNCChooser(props) {
     const { classes, disabled } = props;
     const [open, setOpen] = React.useState(false);
     const [availableCNCs, setAvailableCNCs] = React.useState(null);
-    const [selectedCNC, setSelectedCNC] = React.useState(-1);
+    const [selectedCNC, setSelectedCNC] = React.useState('');
+    const selectedMill = availableCNCs?.[selectedCNC];
 
-    function handleSelect(event) {
-        if (selectedCNC >= 0) {
-            ipcRenderer.send("CNC::ChooseCNC", availableCNCs[selectedCNC].path, availableCNCs[selectedCNC].serial_number);
-        }
+    function handleSelect() {
+        if (!selectedMill) return;
+        ipcRenderer.send("CNC::ChooseCNC", selectedMill.path, selectedMill.serial_number);
 
         setOpen(false);
     }
@@ -45,15 +45,13 @@ function CNCChooser(props) {
 
         ipcRenderer.once("CNC::GetAvailableCNCsResponse", (event, available) => {
 
-            console.log(available);
             setAvailableCNCs(available);
-
-            for (var i = 0; i < available.length; i++) {
-                if (available[i].selected === true) {
-                    setSelectedCNC(i);
-                }
+            const current = available.findIndex(mill => mill.selected);
+            if (available.length === 1) {
+                setSelectedCNC('0');
+            } else {
+                setSelectedCNC(current === -1 ? '' : String(current));
             }
-    
             setOpen(true);
         });
         ipcRenderer.send("CNC::GetAvailableCNCs");
@@ -64,13 +62,13 @@ function CNCChooser(props) {
     }
 
     function handleSelectCNC(event) {
-        setSelectedCNC(event.target.selectedIndex);
+        setSelectedCNC(event.target.value);
     }
 
     function getCNCOptions() {
         if (availableCNCs != null) {
             const options = availableCNCs.map((cnc, index) => {
-                return (<option key={index}>{cnc.path}</option>);
+                return (<option key={cnc.path} value={String(index)}>{cnc.path}</option>);
             });
 
             return options;
@@ -108,6 +106,7 @@ function CNCChooser(props) {
                 <DialogContent>
                     <Typography>{app.chooser.select}</Typography>
                     <select size="5" onChange={handleSelectCNC} className={classes.cncList} value={selectedCNC}>
+                        {availableCNCs?.length > 1 && <option value="" disabled>Choose a mill</option>}
                         {getCNCOptions()}
                     </select>
                     <br />
@@ -129,6 +128,7 @@ function CNCChooser(props) {
                                 variant="contained"
                                 className={classes.select}
                                 onClick={handleSelect}
+                                disabled={!selectedMill}
                                 fullWidth
                             >
                                 SELECT
