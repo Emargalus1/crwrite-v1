@@ -9,7 +9,10 @@ function fixture() {
     const calls = [];
     let fail = false;
     let cancelFails = false;
+    let mills = [];
     const backend = {
+        GetAvailableCNCMills() { return mills; },
+        SelectCNCMill(path, serial) { calls.push(['select', path, serial]); },
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
         CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
@@ -23,9 +26,9 @@ function fixture() {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
         register(name, handler) { handlers.set(name, handler); }
     });
-    return {calls, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
-        dispatch(name, value) { handlers.get('CNC::' + name)({}, value); }};
+        dispatch(name, ...values) { handlers.get('CNC::' + name)({}, ...values); }};
 }
 
 test('malformed jog requests never reach mock backend', () => {
@@ -122,4 +125,26 @@ test('failed cancellation does not authorize another jog; successful retry permi
     f.jog('DOWN', true, 0);
     assert.equal(f.calls.length, 4);
     assert.equal(f.calls[3].direction, 'DOWN');
+});
+
+// Only the mock backend is loaded. This tests fresh enumeration at the IPC boundary,
+// not native reconnect queues or physical connection behavior.
+test('stale mill selection is rejected after disconnect and port reuse', () => {
+    const f = fixture();
+    f.setMills([{path: 'mock-port', serial_number: 'old'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.setMills([]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.setMills([{path: 'mock-port', serial_number: 'new'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.dispatch('ChooseCNC', 'mock-port', null);
+    f.dispatch('ChooseCNC', 'mock-port', 'new');
+    assert.deepEqual(f.calls, [['select', 'mock-port', 'old'], ['select', 'mock-port', 'new']]);
+});
+
+test('cancellation and realtime reset are forwarded even without an active jog', () => {
+    const f = fixture();
+    f.cancel();
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    assert.deepEqual(f.calls, ['cancel', ['realtime', 24]]);
 });
