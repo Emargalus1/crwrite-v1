@@ -148,3 +148,20 @@ test('cancellation and realtime reset are forwarded even without an active jog',
     f.dispatch('ExecuteRealtime', String.fromCharCode(24));
     assert.deepEqual(f.calls, ['cancel', ['realtime', 24]]);
 });
+
+test('failed cancellation can be retried and realtime stop remains forwarded while jog is latched', () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 4);
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24]]);
+    f.cancelFails(false);
+    f.cancel();
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 6);
+    assert.equal(f.calls[5].direction, 'DOWN');
+});
