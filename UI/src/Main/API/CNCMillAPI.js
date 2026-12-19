@@ -9,22 +9,32 @@ class CNCMillAPI {
             var availableCNCMills = crwrite.GetAvailableCNCMills();
             event.reply("CNC::GetAvailableCNCsResponse", availableCNCMills);
         });
-        onLocalMessage('CNC::ChooseMill', function (event, path, serialNumber) {
-            crwrite.SelectCNCMill(path, serialNumber);
+        onLocalMessage('CNC::ChooseCNC', function (_event, path, serialNumber) {
+            if (typeof path !== 'string' || typeof serialNumber !== 'string') return;
+
+            const mill = crwrite.GetAvailableCNCMills().find(
+                candidate => candidate.path === path && candidate.serial_number === serialNumber
+            );
+            if (mill) crwrite.SelectCNCMill(mill.path, mill.serial_number);
         });
 
         onLocalMessage('CNC::Jog', function (event, direction, continuous, distance_mm) {
             if (!jogging) {
                 try {
-                    const parsed_distance = parseFloat(distance_mm);
-
-                    jogging = true;
+                    if (!["UP", "DOWN", "LEFT", "RIGHT", "PLUNGE", "RETRACT"].includes(direction)) return;
+                    if (typeof continuous !== "boolean") return;
+                    if (typeof distance_mm !== "number" &&
+                        (typeof distance_mm !== "string" || !/^\d+(?:\.\d+)?$/.test(distance_mm.trim()))) return;
+                    const parsed_distance = Number(distance_mm);
+                    if (!Number.isFinite(parsed_distance) || parsed_distance < 0) return;
+                    if (!continuous && parsed_distance === 0) return;
 
                     crwrite.Jog({
                         direction: direction,
                         continuous: continuous,
                         distance_mm: parsed_distance
                     });
+                    jogging = true;
                 } catch (_) {
 
                 }
@@ -37,14 +47,17 @@ class CNCMillAPI {
         });
 
         onLocalMessage('CNC::ExecuteCommand', function (event, command) {
+            if (typeof command !== 'string' || command.trim().length === 0) return;
             crwrite.ExecuteCommand(command);
         });
 
         onLocalMessage('CNC::ExecuteRealtime', function (event, command) {
+            if (typeof command !== 'string' || command.length !== 1 || command.charCodeAt(0) > 255) return;
             crwrite.ExecuteRealtime(command.charCodeAt(0));
         });
 
         onLocalMessage('CNC::SetManualEntryMode', function (event, manualEntryModeFlag) {
+            if (typeof manualEntryModeFlag !== 'boolean') return;
             crwrite.SetManualEntryMode(manualEntryModeFlag);
         });
 

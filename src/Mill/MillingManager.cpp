@@ -34,6 +34,8 @@ bool MillingManager::MillOperationAsync(MillConnection::Ptr pConnection, const C
     }
 
     if (m_thread.joinable()) { m_thread.join(); }
+    // Loading a job or joining a previous worker may outlast the connection.
+    if (BusyOrDisconnected(pConnection)) { return false; }
     m_inProgress.store(true, std::memory_order_release);
     m_ManualOperation.store(false, std::memory_order_release);
     m_thread = std::thread(&MillingManager::Thread_MillOperation, this, pConnection, pOperation);
@@ -46,6 +48,8 @@ bool MillingManager::RunAsyncGCodeBatch(MillConnection::Ptr pConnection, std::ve
     if (BusyOrDisconnected(pConnection)) { return false; }
 
     if (m_thread.joinable()) { m_thread.join(); }
+    // Loading a job or joining a previous worker may outlast the connection.
+    if (BusyOrDisconnected(pConnection)) { return false; }
     m_inProgress.store(true, std::memory_order_release);
     m_ManualOperation.store(true, std::memory_order_release);
 
@@ -60,8 +64,8 @@ bool MillingManager::BusyOrDisconnected(const MillConnection::Ptr pConnection) c
         return true;
     }
 
-    if (pConnection == nullptr) {
-        MILL_LOG("No connection available!");
+    if (pConnection == nullptr || !pConnection->IsConnected()) {
+        MILL_LOG("No active connection available!");
         return true;
     }
     return false;
@@ -115,7 +119,7 @@ void MillingManager::RunGCode(const MillConnection::Ptr& pConnection, const std:
     }
 
     if (optionalError.has_value()) {
-        MILL_LOG("Error message: " + m_error.value().description);
+        MILL_LOG("Error message: " + optionalError.value().description);
     }
 
     m_inProgress.store(false, std::memory_order_release);
@@ -124,7 +128,7 @@ void MillingManager::RunGCode(const MillConnection::Ptr& pConnection, const std:
 
 void MillingManager::CheckForError(MillConnection::Ptr pConnection) noexcept
 {
-    if (pConnection == nullptr) {
+    if (pConnection == nullptr || !pConnection->IsConnected()) {
         return;
     }
 
@@ -177,7 +181,8 @@ MillingStatus MillingManager::GetMillingStatus(MillConnection::Ptr pConnection, 
             m_error.reset();
         }
 
-        m_inProgress.store(false, std::memory_order_release);
+        // Only the milling worker may clear its active flag after it exits.
+        // Status polling must not mark a still-running worker as finished.
         return MillingStatus::Failed(retError);
     }
 
