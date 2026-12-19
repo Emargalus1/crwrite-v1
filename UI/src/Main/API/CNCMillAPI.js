@@ -29,12 +29,13 @@ class CNCMillAPI {
                     if (!Number.isFinite(parsed_distance) || parsed_distance < 0) return;
                     if (!continuous && parsed_distance === 0) return;
 
+                    // A throw may occur after native acceptance; latch before dispatch.
+                    jogging = true;
                     crwrite.Jog({
                         direction: direction,
                         continuous: continuous,
                         distance_mm: parsed_distance
                     });
-                    jogging = true;
                 } catch (_) {
 
                 }

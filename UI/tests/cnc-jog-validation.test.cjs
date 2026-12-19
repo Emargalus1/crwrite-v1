@@ -56,14 +56,17 @@ test('valid jog, duplicate suppression and cancellation', () => {
     assert.equal(f.calls[2].direction, 'DOWN');
 });
 
-test('mock backend exception does not latch jogging flag', () => {
+test('mock backend exception conservatively latches jogging flag', () => {
     const f = fixture();
     f.fail(true);
     f.jog('LEFT', false, 1);
     f.fail(false);
     f.jog('RIGHT', false, 1);
-    assert.equal(f.calls.length, 1);
-    assert.equal(f.calls[0].direction, 'RIGHT');
+    assert.equal(f.calls.length, 0);
+    f.cancel();
+    f.jog('RIGHT', false, 1);
+    assert.equal(f.calls.length, 2);
+    assert.equal(f.calls[1].direction, 'RIGHT');
 });
 
 test('all six supported jog directions dispatch with numeric distance', () => {
@@ -220,9 +223,8 @@ test('failed mock realtime reset does not release unresolved jog cancellation', 
     // IPC latch only; no native or physical stop guarantee.
 });
 
-// Known gap: a transport exception after possible acceptance must not authorize
-// another motion request. Keep this as TODO until native acceptance is explicit.
-test('ambiguous mock jog transmission blocks subsequent jog until recovery', {todo: 'Native acceptance and recovery contract unresolved'}, () => {
+// IPC latch only: native acceptance and cancellation confirmation remain unresolved.
+test('ambiguous mock jog transmission blocks subsequent jog until recovery', () => {
     const f = fixture();
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
@@ -245,7 +247,7 @@ test('mock ambiguous jog exception still permits cancellation and realtime stop 
     // Forwarding only: no assertion that the native device stopped or recovered.
 });
 
-test('ambiguous mock jog remains blocked across port replacement and failed cancellation', {todo: 'Native acceptance and reconnect recovery contract unresolved'}, () => {
+test('ambiguous mock jog remains blocked across port replacement and failed cancellation', () => {
     const f = fixture();
     f.setMills([{path: 'mock-port', serial_number: 'old'}]);
     f.dispatch('ChooseCNC', 'mock-port', 'old');
