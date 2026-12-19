@@ -10,9 +10,10 @@ function fixture() {
     let fail = false;
     let cancelFails = false;
     let mills = [];
+    let selectionFails = false;
     const backend = {
         GetAvailableCNCMills() { return mills; },
-        SelectCNCMill(path, serial) { calls.push(['select', path, serial]); },
+        SelectCNCMill(path, serial) { if (selectionFails) throw new Error('mock selection failure'); calls.push(['select', path, serial]); },
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
         CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
@@ -26,7 +27,7 @@ function fixture() {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
         register(name, handler) { handlers.set(name, handler); }
     });
-    return {calls, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
         dispatch(name, ...values) { handlers.get('CNC::' + name)({}, ...values); }};
 }
@@ -182,4 +183,21 @@ test('failed cancellation still suppresses jogging after mock port replacement',
     assert.equal(f.calls.length, 5);
     assert.deepEqual(f.calls.slice(2), ['cancel', ['select', 'mock-port', 'new'], ['realtime', 33]]);
     // This only verifies IPC latch behavior, not native queue invalidation.
+});
+
+test('failed mock device selection cannot clear an unresolved jog cancellation', () => {
+    const f = fixture();
+    f.setMills([{path: 'mock-port', serial_number: 'old'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.setMills([{path: 'mock-port', serial_number: 'new'}]);
+    f.selectionFails(true);
+    assert.throws(() => f.dispatch('ChooseCNC', 'mock-port', 'new'), /mock selection failure/);
+    f.jog('DOWN', true, 0);
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    assert.equal(f.calls.length, 4);
+    assert.deepEqual(f.calls.slice(2), ['cancel', ['realtime', 24]]);
+    // Mock IPC only: no assertion about native queue flushing or physical reset.
 });
