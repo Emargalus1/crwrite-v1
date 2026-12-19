@@ -8,6 +8,7 @@ function fixture() {
     const handlers = new Map();
     const calls = [];
     let fail = false;
+    let ambiguousJogFailure = false;
     let cancelFails = false;
     let mills = [];
     let selectionFails = false;
@@ -15,7 +16,7 @@ function fixture() {
     const backend = {
         GetAvailableCNCMills() { return mills; },
         SelectCNCMill(path, serial) { if (selectionFails) throw new Error('mock selection failure'); calls.push(['select', path, serial]); },
-        Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
+        Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); if (ambiguousJogFailure) throw new Error('mock ambiguous transmission'); },
         CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
         ExecuteRealtime(value) { calls.push(['realtime', value]); if (realtimeFails) throw new Error('mock realtime failure'); },
@@ -28,7 +29,7 @@ function fixture() {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
         register(name, handler) { handlers.set(name, handler); }
     });
-    return {calls, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, ambiguousJogFailure(value) { ambiguousJogFailure = value; }, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
         dispatch(name, ...values) { handlers.get('CNC::' + name)({}, ...values); }};
 }
@@ -217,4 +218,15 @@ test('failed mock realtime reset does not release unresolved jog cancellation', 
     f.jog('DOWN', true, 0);
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 24], ['realtime', 33]]);
     // IPC latch only; no native or physical stop guarantee.
+});
+
+// Known gap: a transport exception after possible acceptance must not authorize
+// another motion request. Keep this as TODO until native acceptance is explicit.
+test('ambiguous mock jog transmission blocks subsequent jog until recovery', {todo: 'Native acceptance and recovery contract unresolved'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.ambiguousJogFailure(false);
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 1);
 });
