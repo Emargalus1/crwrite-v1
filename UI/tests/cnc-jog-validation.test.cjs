@@ -265,3 +265,15 @@ test('ambiguous mock jog remains blocked across port replacement and failed canc
     assert.deepEqual(f.calls.slice(2), [['select', 'mock-port', 'new'], 'cancel', ['realtime', 33]]);
     // IPC mock only; does not establish native queue invalidation or physical stop.
 });
+
+
+ // Known IPC gap: the jog latch does not cover the separate manual command path.
+ // Mock only; no physical device or native addon is loaded.
+test('ambiguous jog failure blocks ordinary motion command while preserving stop forwarding', {todo: 'Shared motion admission and native recovery contract unresolved'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.dispatch('ExecuteCommand', 'G0 X1');
+    f.dispatch('ExecuteRealtime', '!');
+    assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
+});
