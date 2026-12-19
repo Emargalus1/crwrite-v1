@@ -165,3 +165,21 @@ test('failed cancellation can be retried and realtime stop remains forwarded whi
     assert.equal(f.calls.length, 6);
     assert.equal(f.calls[5].direction, 'DOWN');
 });
+
+test('failed cancellation still suppresses jogging after mock port replacement', () => {
+    const f = fixture();
+    f.setMills([{path: 'mock-port', serial_number: 'old'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.setMills([]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.setMills([{path: 'mock-port', serial_number: 'new'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'new');
+    f.jog('DOWN', true, 0);
+    f.dispatch('ExecuteRealtime', '!');
+    assert.equal(f.calls.length, 5);
+    assert.deepEqual(f.calls.slice(2), ['cancel', ['select', 'mock-port', 'new'], ['realtime', 33]]);
+    // This only verifies IPC latch behavior, not native queue invalidation.
+});
