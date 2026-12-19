@@ -230,3 +230,17 @@ test('ambiguous mock jog transmission blocks subsequent jog until recovery', {to
     f.jog('DOWN', true, 0);
     assert.equal(f.calls.length, 1);
 });
+
+test('mock ambiguous jog exception still permits cancellation and realtime stop requests', () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    f.cancelFails(false);
+    f.cancel();
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24], 'cancel']);
+    // Forwarding only: no assertion that the native device stopped or recovered.
+});
