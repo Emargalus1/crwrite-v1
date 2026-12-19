@@ -244,3 +244,22 @@ test('mock ambiguous jog exception still permits cancellation and realtime stop 
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24], 'cancel']);
     // Forwarding only: no assertion that the native device stopped or recovered.
 });
+
+test('ambiguous mock jog remains blocked across port replacement and failed cancellation', {todo: 'Native acceptance and reconnect recovery contract unresolved'}, () => {
+    const f = fixture();
+    f.setMills([{path: 'mock-port', serial_number: 'old'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.ambiguousJogFailure(false);
+    f.setMills([]);
+    f.setMills([{path: 'mock-port', serial_number: 'new'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'new');
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.dispatch('ExecuteRealtime', '!');
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 5);
+    assert.deepEqual(f.calls.slice(2), [['select', 'mock-port', 'new'], 'cancel', ['realtime', 33]]);
+    // IPC mock only; does not establish native queue invalidation or physical stop.
+});
