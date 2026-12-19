@@ -11,13 +11,14 @@ function fixture() {
     let cancelFails = false;
     let mills = [];
     let selectionFails = false;
+    let realtimeFails = false;
     const backend = {
         GetAvailableCNCMills() { return mills; },
         SelectCNCMill(path, serial) { if (selectionFails) throw new Error('mock selection failure'); calls.push(['select', path, serial]); },
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); },
         CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
-        ExecuteRealtime(value) { calls.push(['realtime', value]); },
+        ExecuteRealtime(value) { calls.push(['realtime', value]); if (realtimeFails) throw new Error('mock realtime failure'); },
         SetManualEntryMode(value) { calls.push(['manual', value]); }
     };
     const source = fs.readFileSync(path.join(__dirname, '../src/Main/API/CNCMillAPI.js'), 'utf8')
@@ -27,7 +28,7 @@ function fixture() {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
         register(name, handler) { handlers.set(name, handler); }
     });
-    return {calls, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
         dispatch(name, ...values) { handlers.get('CNC::' + name)({}, ...values); }};
 }
@@ -200,4 +201,20 @@ test('failed mock device selection cannot clear an unresolved jog cancellation',
     assert.equal(f.calls.length, 4);
     assert.deepEqual(f.calls.slice(2), ['cancel', ['realtime', 24]]);
     // Mock IPC only: no assertion about native queue flushing or physical reset.
+});
+
+test('failed mock realtime reset does not release unresolved jog cancellation', () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.realtimeFails(true);
+    assert.throws(() => f.dispatch('ExecuteRealtime', String.fromCharCode(24)), /mock realtime failure/);
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 3);
+    f.realtimeFails(false);
+    f.dispatch('ExecuteRealtime', '!');
+    f.jog('DOWN', true, 0);
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 24], ['realtime', 33]]);
+    // IPC latch only; no native or physical stop guarantee.
 });
