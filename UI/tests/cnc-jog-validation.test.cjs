@@ -267,9 +267,8 @@ test('ambiguous mock jog remains blocked across port replacement and failed canc
 });
 
 
- // Known IPC gap: the jog latch does not cover the separate manual command path.
- // Mock only; no physical device or native addon is loaded.
-test('ambiguous jog failure blocks ordinary motion command while preserving stop forwarding', {todo: 'Shared motion admission and native recovery contract unresolved'}, () => {
+// Mock IPC only: native recovery and other motion pathways remain unverified.
+test('ambiguous jog failure blocks ordinary motion command while preserving stop forwarding', () => {
     const f = fixture();
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
