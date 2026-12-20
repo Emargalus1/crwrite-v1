@@ -48,6 +48,9 @@ class CNCMillAPI {
         });
 
         onLocalMessage('CNC::ExecuteCommand', function (event, command) {
+            // Do not admit ordinary commands while jog acceptance is unresolved.
+            // Cancellation and realtime stop forwarding remain independent.
+            if (jogging) return;
             if (typeof command !== 'string' || command.trim().length === 0) return;
             crwrite.ExecuteCommand(command);
         });
