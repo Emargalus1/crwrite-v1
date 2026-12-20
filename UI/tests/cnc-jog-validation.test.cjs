@@ -291,3 +291,16 @@ test('ambiguous jog blocks file and coordinate dispatch while stop remains avail
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
 });
+
+// Mock only: cycle start must not bypass an unresolved jog; hold, reset and
+// status queries must remain available. Native stop confirmation is not tested.
+test('unresolved jog rejects realtime cycle start while preserving stop and status', {todo: 'Realtime resume interlock unresolved'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.dispatch('ExecuteRealtime', '~');
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    f.dispatch('ExecuteRealtime', '?');
+    assert.deepEqual(f.calls.slice(1), [['realtime', 33], ['realtime', 24], ['realtime', 63]]);
+});
