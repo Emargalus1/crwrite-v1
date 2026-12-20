@@ -10,6 +10,8 @@ function fixture() {
     let fail = false;
     let ambiguousJogFailure = false;
     let cancelFails = false;
+    // Mock bookkeeping only: accepting a request does not complete it.
+    let cancellationPending = false;
     let mills = [];
     let selectionFails = false;
     let realtimeFails = false;
@@ -17,7 +19,7 @@ function fixture() {
         GetAvailableCNCMills() { return mills; },
         SelectCNCMill(path, serial) { if (selectionFails) throw new Error('mock selection failure'); calls.push(['select', path, serial]); },
         Jog(args) { if (fail) throw new Error('mock failure'); calls.push(args); if (ambiguousJogFailure) throw new Error('mock ambiguous transmission'); },
-        CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
+        CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); cancellationPending = true; },
         ExecuteCommand(value) { calls.push(['command', value]); },
         ExecuteRealtime(value) { calls.push(['realtime', value]); if (realtimeFails) throw new Error('mock realtime failure'); },
         SetManualEntryMode(value) { calls.push(['manual', value]); },
@@ -33,7 +35,7 @@ function fixture() {
         APIUtility: { handleAsyncApiResponse(_event, _name, callback) { callback(); } },
         console: { log() {} }
     });
-    return {calls, ambiguousJogFailure(value) { ambiguousJogFailure = value; }, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
+    return {calls, cancellationPending() { return cancellationPending; }, completeCancellation() { cancellationPending = false; }, ambiguousJogFailure(value) { ambiguousJogFailure = value; }, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
         dispatch(name, ...values) { handlers.get('CNC::' + name)({}, ...values); }};
 }
@@ -313,6 +315,7 @@ test('unconfirmed cancellation must not authorize ordinary commands', {todo: 'Na
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
     f.cancel();
+    assert.equal(f.cancellationPending(), true);
     f.dispatch('ExecuteCommand', 'G21');
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33]]);
@@ -329,4 +332,19 @@ test('unresolved jog rejects manual entry mode transitions while preserving hold
     f.dispatch('SetManualEntryMode', false);
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
+});
+
+// The fixture explicitly separates request acceptance from completion. This
+// does not imply that the native API exposes a completion notification.
+test('mock cancellation acceptance and completion are distinct states', () => {
+    const f = fixture();
+    assert.equal(f.cancellationPending(), false);
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    assert.equal(f.cancellationPending(), false);
+    f.cancelFails(false);
+    f.cancel();
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
+    assert.equal(f.cancellationPending(), false);
 });
