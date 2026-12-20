@@ -321,7 +321,7 @@ test('unconfirmed cancellation must not authorize ordinary commands', {todo: 'Na
 
 // Mock-only: mode transitions may affect native command admission; do not
 // assume they are harmless while a jog transmission remains unresolved.
-test('unresolved jog rejects manual entry mode transitions while preserving hold', {todo: 'Native mode transition contract not established'}, () => {
+test('unresolved jog rejects manual entry mode transitions while preserving hold', () => {
     const f = fixture();
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
