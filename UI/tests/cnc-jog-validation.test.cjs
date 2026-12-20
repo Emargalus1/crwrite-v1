@@ -282,7 +282,7 @@ test('ambiguous jog failure blocks ordinary motion command while preserving stop
 });
 
 // Mock only: neither file execution nor coordinate changes may bypass unresolved jog acceptance.
-test('ambiguous jog blocks file and coordinate dispatch while stop remains available', {todo: 'File and coordinate IPC interlocks unresolved'}, () => {
+test('ambiguous jog blocks file and coordinate dispatch while stop remains available', () => {
     const f = fixture();
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
