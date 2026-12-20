@@ -294,7 +294,7 @@ test('ambiguous jog blocks file and coordinate dispatch while stop remains avail
 
 // Mock only: cycle start must not bypass an unresolved jog; hold, reset and
 // status queries must remain available. Native stop confirmation is not tested.
-test('unresolved jog rejects realtime cycle start while preserving stop and status', {todo: 'Realtime resume interlock unresolved'}, () => {
+test('unresolved jog rejects realtime cycle start while preserving stop and status', () => {
     const f = fixture();
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
