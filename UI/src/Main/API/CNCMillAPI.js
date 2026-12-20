@@ -57,6 +57,9 @@ class CNCMillAPI {
 
         onLocalMessage('CNC::ExecuteRealtime', function (event, command) {
             if (typeof command !== 'string' || command.length !== 1 || command.charCodeAt(0) > 255) return;
+            // Cycle start must not resume motion while jog acceptance is unresolved.
+            // Leave hold, reset and status forwarding independent of the jog latch.
+            if (jogging && command === '~') return;
             crwrite.ExecuteRealtime(command.charCodeAt(0));
         });
 
