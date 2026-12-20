@@ -64,6 +64,8 @@ class CNCMillAPI {
         });
 
         onLocalMessage('CNC::SetManualEntryMode', function (event, manualEntryModeFlag) {
+            // Keep mode changes behind the same unresolved-jog interlock as ordinary commands.
+            if (jogging) return;
             if (typeof manualEntryModeFlag !== 'boolean') return;
             crwrite.SetManualEntryMode(manualEntryModeFlag);
         });
