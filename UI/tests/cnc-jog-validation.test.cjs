@@ -20,14 +20,18 @@ function fixture() {
         CancelJog() { calls.push('cancel'); if (cancelFails) throw new Error('mock cancellation failure'); },
         ExecuteCommand(value) { calls.push(['command', value]); },
         ExecuteRealtime(value) { calls.push(['realtime', value]); if (realtimeFails) throw new Error('mock realtime failure'); },
-        SetManualEntryMode(value) { calls.push(['manual', value]); }
+        SetManualEntryMode(value) { calls.push(['manual', value]); },
+        RunManualGCodeFile(value) { calls.push(['file', value]); },
+        ClearG54ThroughG58() { calls.push(['clear-wcs']); }
     };
     const source = fs.readFileSync(path.join(__dirname, '../src/Main/API/CNCMillAPI.js'), 'utf8')
         .replace('import APIUtility from "./APIUtility";', '')
         .replace('export default CNCMillAPI;', 'CNCMillAPI.Initialize(register);');
     vm.runInNewContext(source, {
         require(name) { assert.equal(name, 'crwrite'); return backend; },
-        register(name, handler) { handlers.set(name, handler); }
+        register(name, handler) { handlers.set(name, handler); },
+        APIUtility: { handleAsyncApiResponse(_event, _name, callback) { callback(); } },
+        console: { log() {} }
     });
     return {calls, ambiguousJogFailure(value) { ambiguousJogFailure = value; }, realtimeFails(value) { realtimeFails = value; }, selectionFails(value) { selectionFails = value; }, setMills(value) { mills = value; }, cancelFails(value) { cancelFails = value; }, fail(value) { fail = value; }, jog(...args) { handlers.get('CNC::Jog')({}, ...args); },
         cancel() { handlers.get('CNC::CancelJog')({}); },
@@ -273,6 +277,17 @@ test('ambiguous jog failure blocks ordinary motion command while preserving stop
     f.ambiguousJogFailure(true);
     f.jog('UP', true, 0);
     f.dispatch('ExecuteCommand', 'G0 X1');
+    f.dispatch('ExecuteRealtime', '!');
+    assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
+});
+
+// Mock only: neither file execution nor coordinate changes may bypass unresolved jog acceptance.
+test('ambiguous jog blocks file and coordinate dispatch while stop remains available', {todo: 'File and coordinate IPC interlocks unresolved'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.dispatch('UploadGCodeFile', 'mock-only.nc');
+    f.dispatch('ClearG54ThroughG58');
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
 });
