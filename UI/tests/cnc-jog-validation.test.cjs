@@ -317,3 +317,16 @@ test('unconfirmed cancellation must not authorize ordinary commands', {todo: 'Na
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33]]);
 });
+
+
+// Mock-only: mode transitions may affect native command admission; do not
+// assume they are harmless while a jog transmission remains unresolved.
+test('unresolved jog rejects manual entry mode transitions while preserving hold', {todo: 'Native mode transition contract not established'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.dispatch('SetManualEntryMode', true);
+    f.dispatch('SetManualEntryMode', false);
+    f.dispatch('ExecuteRealtime', '!');
+    assert.deepEqual(f.calls.slice(1), [['realtime', 33]]);
+});
