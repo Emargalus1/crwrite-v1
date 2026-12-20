@@ -99,6 +99,8 @@ class CNCMillAPI {
                 event,
                 'CNC::UploadGCodeFile',
                 () => {
+                    // Preserve the IPC response while refusing dispatch during a jog.
+                    if (jogging) return null;
                     console.log('-----');
                     console.log(`gCodeFile: ${gCodeFile}`);
                     crwrite.RunManualGCodeFile(gCodeFile);
@@ -116,6 +118,7 @@ class CNCMillAPI {
         });
 
         onLocalMessage('CNC::ClearG54ThroughG58', function (event) {
+            if (jogging) return;
             crwrite.ClearG54ThroughG58();
         });
 
