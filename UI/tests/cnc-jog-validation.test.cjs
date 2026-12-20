@@ -304,3 +304,16 @@ test('unresolved jog rejects realtime cycle start while preserving stop and stat
     f.dispatch('ExecuteRealtime', '?');
     assert.deepEqual(f.calls.slice(1), [['realtime', 33], ['realtime', 24], ['realtime', 63]]);
 });
+
+
+// Mock-only gap: a normal return from cancellation is not proof of completion.
+// This models a cancellation request accepted for later processing, not hardware.
+test('unconfirmed cancellation must not authorize ordinary commands', {todo: 'Native cancellation completion contract not established'}, () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.cancel();
+    f.dispatch('ExecuteCommand', 'G21');
+    f.dispatch('ExecuteRealtime', '!');
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33]]);
+});
