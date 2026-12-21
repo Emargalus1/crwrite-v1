@@ -348,3 +348,22 @@ test('mock cancellation acceptance and completion are distinct states', () => {
     f.completeCancellation();
     assert.equal(f.cancellationPending(), false);
 });
+
+
+// Mock-only regression: pending cancellation must not admit alternate motion
+// pathways. Keep the known failure visible until native completion is proven.
+test('pending cancellation blocks alternate dispatch paths while preserving stop and status', {todo: 'Native cancellation completion contract not established'}, () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancel();
+    assert.equal(f.cancellationPending(), true);
+    f.dispatch('UploadGCodeFile', 'mock-only.nc');
+    f.dispatch('ClearG54ThroughG58');
+    f.dispatch('SetManualEntryMode', true);
+    f.dispatch('ExecuteRealtime', '~');
+    f.jog('DOWN', true, 0);
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', String.fromCharCode(24));
+    f.dispatch('ExecuteRealtime', '?');
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24], ['realtime', 63]]);
+});
