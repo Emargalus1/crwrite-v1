@@ -57,6 +57,9 @@ test('valid jog, duplicate suppression and cancellation', () => {
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].distance_mm, 1.5);
     f.cancel();
+    // Model completion explicitly; this does not notify the production IPC latch.
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
     f.jog('DOWN', false, 2);
     assert.equal(f.calls[1], 'cancel');
     assert.equal(f.calls[2].direction, 'DOWN');
@@ -70,6 +73,9 @@ test('mock backend exception conservatively latches jogging flag', () => {
     f.jog('RIGHT', false, 1);
     assert.equal(f.calls.length, 0);
     f.cancel();
+    // Model completion explicitly; this does not notify the production IPC latch.
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
     f.jog('RIGHT', false, 1);
     assert.equal(f.calls.length, 2);
     assert.equal(f.calls[1].direction, 'RIGHT');
@@ -93,6 +99,9 @@ test('continuous jog duplicate suppression and cancellation', () => {
     assert.equal(f.calls.length, 1);
     assert.equal(f.calls[0].continuous, true);
     f.cancel();
+    // Model completion explicitly; this does not notify the production IPC latch.
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
     assert.equal(f.calls[1], 'cancel');
     f.jog('DOWN', true, 0);
     assert.equal(f.calls[2].direction, 'DOWN');
@@ -134,6 +143,9 @@ test('failed cancellation does not authorize another jog; successful retry permi
     assert.equal(f.calls.length, 2);
     f.cancelFails(false);
     f.cancel();
+    // Model completion explicitly; this does not notify the production IPC latch.
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
     f.jog('DOWN', true, 0);
     assert.equal(f.calls.length, 4);
     assert.equal(f.calls[3].direction, 'DOWN');
@@ -173,6 +185,9 @@ test('failed cancellation can be retried and realtime stop remains forwarded whi
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24]]);
     f.cancelFails(false);
     f.cancel();
+    // Model completion explicitly; this does not notify the production IPC latch.
+    assert.equal(f.cancellationPending(), true);
+    f.completeCancellation();
     f.jog('DOWN', true, 0);
     assert.equal(f.calls.length, 6);
     assert.equal(f.calls[5].direction, 'DOWN');
@@ -366,4 +381,16 @@ test('pending cancellation blocks alternate dispatch paths while preserving stop
     f.dispatch('ExecuteRealtime', String.fromCharCode(24));
     f.dispatch('ExecuteRealtime', '?');
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 24], ['realtime', 63]]);
+});
+
+// Mock only: stop and status forwarding must survive an accepted but incomplete cancellation.
+test('pending mock cancellation preserves repeated stop and status forwarding', () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancel();
+    for (const command of ['!', '?', String.fromCharCode(24), '?']) {
+        f.dispatch('ExecuteRealtime', command);
+        assert.equal(f.cancellationPending(), true);
+    }
+    assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 63], ['realtime', 24], ['realtime', 63]]);
 });
