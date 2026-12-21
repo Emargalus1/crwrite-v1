@@ -413,3 +413,21 @@ test('pending cancellation survives mock port replacement without authorizing or
     f.dispatch('ExecuteRealtime', '?');
     assert.deepEqual(f.calls.slice(2), ['cancel', ['select', 'mock-port', 'new'], ['realtime', 33], ['realtime', 63]]);
 });
+
+
+// Mock only: a failed stop transmission must not release an unresolved jog,
+// and status/stop retries must remain available independently of that failure.
+test('failed realtime hold preserves interlock and permits status and hold retry', () => {
+    const f = fixture();
+    f.ambiguousJogFailure(true);
+    f.jog('UP', true, 0);
+    f.realtimeFails(true);
+    assert.throws(() => f.dispatch('ExecuteRealtime', '!'), /mock realtime failure/);
+    f.realtimeFails(false);
+    f.dispatch('ExecuteCommand', 'G21');
+    f.dispatch('ExecuteRealtime', '~');
+    f.dispatch('SetManualEntryMode', true);
+    f.dispatch('ExecuteRealtime', '?');
+    f.dispatch('ExecuteRealtime', '!');
+    assert.deepEqual(f.calls.slice(1), [['realtime', 33], ['realtime', 63], ['realtime', 33]]);
+});
