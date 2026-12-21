@@ -394,3 +394,22 @@ test('pending mock cancellation preserves repeated stop and status forwarding', 
     }
     assert.deepEqual(f.calls.slice(1), ['cancel', ['realtime', 33], ['realtime', 63], ['realtime', 24], ['realtime', 63]]);
 });
+
+// Mock only: a replacement device must not be treated as confirmation that
+// cancellation on the previous device completed. Native queue ownership is unverified.
+test('pending cancellation survives mock port replacement without authorizing ordinary commands', {todo: 'Native cancellation completion and connection ownership contract not established'}, () => {
+    const f = fixture();
+    f.setMills([{path: 'mock-port', serial_number: 'old'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.jog('UP', true, 0);
+    f.cancel();
+    f.setMills([]);
+    f.dispatch('ChooseCNC', 'mock-port', 'old');
+    f.setMills([{path: 'mock-port', serial_number: 'new'}]);
+    f.dispatch('ChooseCNC', 'mock-port', 'new');
+    assert.equal(f.cancellationPending(), true);
+    f.dispatch('ExecuteCommand', 'G21');
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', '?');
+    assert.deepEqual(f.calls.slice(2), ['cancel', ['select', 'mock-port', 'new'], ['realtime', 33], ['realtime', 63]]);
+});
