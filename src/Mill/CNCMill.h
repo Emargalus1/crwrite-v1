@@ -7,8 +7,8 @@
 class CNCMill
 {
 public:
-    CNCMill(const std::string& path, const std::string& serialNumber)
-        : m_path(path), m_serialNumber(serialNumber)
+    CNCMill(const std::string& path, const std::string& serialNumber, bool autoConnect = true)
+        : m_path(path), m_serialNumber(serialNumber), m_autoConnect(autoConnect)
     {
         
     }
@@ -16,10 +16,13 @@ public:
     const std::string& GetPath() const noexcept { return m_path; }
     const std::string& GetSerialNumber() const noexcept { return m_serialNumber; }
 
+    bool CanAutoConnect() const noexcept { return m_autoConnect; }
+
     bool operator==(const CNCMill& rhs) const { return m_path == rhs.GetPath() && m_serialNumber == rhs.GetSerialNumber(); }
     bool operator!=(const CNCMill& rhs) const { return !(*this == rhs); }
     
 private:
     std::string m_path;
     std::string m_serialNumber;
+    bool m_autoConnect;
 };
