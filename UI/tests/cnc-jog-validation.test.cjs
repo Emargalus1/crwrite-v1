@@ -457,3 +457,18 @@ test('cancellation without a tracked jog blocks new motion until confirmation', 
    f.dispatch('ExecuteRealtime', '?');
    assert.deepEqual(f.calls, ['cancel', ['realtime', 33], ['realtime', 63]]);
 });
+
+
+// Mock-only: cancellation throwing without a tracked jog is ambiguous, not
+// evidence that no native work remains. Stop/status must still be forwarded.
+test('failed cancellation without tracked jog blocks dispatch', {todo: 'Native cancellation completion contract not established'}, () => {
+    const f = fixture();
+    f.cancelFails(true);
+    assert.throws(() => f.cancel(), /mock cancellation failure/);
+    f.dispatch('ExecuteCommand', 'G21');
+    f.dispatch('ExecuteRealtime', '~');
+    f.jog('UP', false, 1);
+    f.dispatch('ExecuteRealtime', '!');
+    f.dispatch('ExecuteRealtime', '?');
+    assert.deepEqual(f.calls, ['cancel', ['realtime', 33], ['realtime', 63]]);
+});
