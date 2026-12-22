@@ -50,7 +50,7 @@ test('malformed jog requests never reach mock backend', () => {
     assert.equal(f.calls.length, 0);
 });
 
-test('valid jog, duplicate suppression and cancellation', () => {
+test('valid jog, duplicate suppression and cancellation [legacy IPC behavior; not verified recovery]', () => {
     const f = fixture();
     f.jog('UP', false, '1.5');
     f.jog('DOWN', false, 2);
@@ -65,7 +65,7 @@ test('valid jog, duplicate suppression and cancellation', () => {
     assert.equal(f.calls[2].direction, 'DOWN');
 });
 
-test('mock backend exception conservatively latches jogging flag', () => {
+test('mock backend exception conservatively latches jogging flag [legacy IPC behavior; not verified recovery]', () => {
     const f = fixture();
     f.fail(true);
     f.jog('LEFT', false, 1);
@@ -92,7 +92,7 @@ test('all six supported jog directions dispatch with numeric distance', () => {
     }
 });
 
-test('continuous jog duplicate suppression and cancellation', () => {
+test('continuous jog duplicate suppression and cancellation [legacy IPC behavior; not verified recovery]', () => {
     const f = fixture();
     f.jog('UP', true, 0);
     f.jog('DOWN', true, 0);
@@ -134,7 +134,7 @@ test('valid command and mode inputs retain their dispatch representation', () =>
     assert.deepEqual(f.calls, [['command', 'G21'], ['realtime', 63], ['manual', true], ['manual', false]]);
 });
 
-test('failed cancellation does not authorize another jog; successful retry permits recovery', () => {
+test('failed cancellation does not authorize another jog; successful retry permits recovery [legacy IPC behavior; not verified recovery]', () => {
     const f = fixture();
     f.jog('UP', true, 0);
     f.cancelFails(true);
@@ -173,7 +173,7 @@ test('cancellation and realtime reset are forwarded even without an active jog',
     assert.deepEqual(f.calls, ['cancel', ['realtime', 24]]);
 });
 
-test('failed cancellation can be retried and realtime stop remains forwarded while jog is latched', () => {
+test('failed cancellation can be retried and realtime stop remains forwarded while jog is latched [legacy IPC behavior; not verified recovery]', () => {
     const f = fixture();
     f.jog('UP', true, 0);
     f.cancelFails(true);
@@ -430,4 +430,15 @@ test('failed realtime hold preserves interlock and permits status and hold retry
     f.dispatch('ExecuteRealtime', '?');
     f.dispatch('ExecuteRealtime', '!');
     assert.deepEqual(f.calls.slice(1), [['realtime', 33], ['realtime', 63], ['realtime', 33]]);
+});
+
+// Mock-only: fixture completion is not an IPC notification. A retry before
+// completion must not be admitted, even after a successful cancellation return.
+test('pending cancellation rejects a second jog before any completion notification', {todo: 'Native cancellation completion contract not established'}, () => {
+    const f = fixture();
+    f.jog('UP', true, 0);
+    f.cancel();
+    assert.equal(f.cancellationPending(), true);
+    f.jog('DOWN', true, 0);
+    assert.equal(f.calls.length, 2);
 });
