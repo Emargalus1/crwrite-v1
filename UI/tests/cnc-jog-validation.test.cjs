@@ -442,3 +442,18 @@ test('pending cancellation rejects a second jog before any completion notificati
     f.jog('DOWN', true, 0);
     assert.equal(f.calls.length, 2);
 });
+
+
+// Mock-only: cancellation may be requested even when the IPC jog latch is clear.
+// A pending native cancellation must not be treated as permission to start motion.
+test('cancellation without a tracked jog blocks new motion until confirmation', {todo: 'Native cancellation completion contract not established'}, () => {
+   const f = fixture();
+   f.cancel();
+   assert.equal(f.cancellationPending(), true);
+   f.jog('UP', false, 1);
+   f.dispatch('ExecuteCommand', 'G21');
+   f.dispatch('ExecuteRealtime', '~');
+   f.dispatch('ExecuteRealtime', '!');
+   f.dispatch('ExecuteRealtime', '?');
+   assert.deepEqual(f.calls, ['cancel', ['realtime', 33], ['realtime', 63]]);
+});
