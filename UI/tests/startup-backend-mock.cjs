@@ -28,6 +28,10 @@ module.exports = {
     HasAdditionalContent: () => false,
     ShouldShowWalkthrough: () => false,
     GetAvailableFirmwareUpdates(callback) { callback([]); },
+    GetAvailableCNCMills: () => [{path: String.raw`\\.\COM9`, serial_number: 'mock-cr1', selected: false}],
+    SelectCNCMill(path, serial) {
+        (global.mockMillSelections ??= []).push([path, serial]);
+    },
     GetCNCMillStatus: () => ({connection_status: 0, milling: false}),
     Shutdown() {}
 };

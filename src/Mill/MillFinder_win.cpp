@@ -1,5 +1,5 @@
 #include "MillFinder.h"
-#include <winioctl.h>
+#include <ntddser.h>
 #include "MillException.h"
 #include <Common/Util/StringUtil.h>
 #include <Common/Logger.h>
@@ -9,7 +9,7 @@ class DeviceInfo
 public:
 	static DeviceInfo GetDeviceInfo()
 	{
-		HDEVINFO info = SetupDiGetClassDevs(&GUID_DEVINTERFACE_SERENUM_BUS_ENUMERATOR, NULL, NULL, DIGCF_PRESENT);
+		HDEVINFO info = SetupDiGetClassDevsA(&GUID_DEVINTERFACE_COMPORT, nullptr, nullptr, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
 		return DeviceInfo(info);
 	}
 
@@ -64,33 +64,28 @@ std::list<CNCMill> MillFinder::GetAvailableCNCMills() const
 					throw MillException(MillException::NO_ACCESS, std::to_string(err));
 				}
 			}
-			else
+			CHAR nameBuf[MAX_PATH];
+			CHAR serialBuf[MAX_PATH];
+			DWORD valueType;
+			DWORD valueSize;
+			if (SetupDiGetDeviceRegistryPropertyA(hdi.devInfo, &spdid, SPDRP_FRIENDLYNAME, &valueType, reinterpret_cast<PBYTE>(nameBuf), sizeof(nameBuf), &valueSize)
+				&& valueType == REG_SZ
+				&& SetupDiGetDeviceInstanceIdA(hdi.devInfo, &spdid, serialBuf, sizeof(serialBuf), &valueSize))
 			{
-				CHAR nameBuf[MAX_PATH];
-				CHAR serialBuf[MAX_PATH];
-				DWORD valueType;
-				DWORD valueSize;
-				if (SetupDiGetDeviceRegistryProperty(hdi.devInfo, &spdid, SPDRP_FRIENDLYNAME, &valueType, (PBYTE)nameBuf, MAX_PATH, &valueSize)
-					&& SetupDiGetDeviceInstanceId(hdi.devInfo, &spdid, serialBuf, MAX_PATH, &valueSize))
-				{
-					const std::string nameStr = nameBuf;
-					const std::string serialNumber = serialBuf;
-					const std::string formattedSerialNumber = serialNumber.substr(serialNumber.find_last_of('\\') + 1);
+				static const std::regex legacyName(R"(^Arduino Uno \((COM[1-9][0-9]*)\)$)");
+				static const std::regex serialName(R"(\((COM[1-9][0-9]*)\)$)");
+				static const std::regex unoInstance(R"(^USB\\VID_2341&PID_0043\\[^\\]+$)", std::regex::icase);
+				std::smatch port;
+				const std::string name(nameBuf);
+				const std::string instance(serialBuf);
+				const bool legacy = std::regex_match(name, port, legacyName);
 
-					std::smatch sm;
-					const std::regex RXARDUINO("^Arduino Uno \\((.*)\\)$");
-					if (std::regex_match(nameStr, sm, RXARDUINO))
-					{
-						const std::string path = "\\\\.\\" + sm[1].str();
-						availableCNCMills.push_back(CNCMill(path, formattedSerialNumber));
-					}
-
-					// TODO: RegisterDeviceNotifications - Will need to create a fake window to handle message loop
-				}
-				else
+				// The Uno USB ID can also belong to a non-CNC board. Require
+				// selection before opening any newly discovered generic port.
+				if (legacy || (std::regex_match(instance, unoInstance) && std::regex_search(name, port, serialName)))
 				{
-					const DWORD err = GetLastError();
-					throw MillException(MillException::NO_ACCESS, std::to_string(err));
+					const std::string serial = instance.substr(instance.find_last_of('\\') + 1);
+					availableCNCMills.emplace_back("\\\\.\\" + port[1].str(), serial, legacy);
 				}
 			}
 

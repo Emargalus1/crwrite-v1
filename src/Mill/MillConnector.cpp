@@ -68,10 +68,10 @@ void MillConnector::TryConnect()
 	assert(m_status != connected);
 
 	std::list<CNCMill> availableCNCMills = MillFinder().GetAvailableCNCMills();
-	if (!availableCNCMills.empty()) {
-		if (!IsSelectedCNCMill(availableCNCMills.front())) {
-			SetSelectedCNCMill(availableCNCMills.front());
-		}
+	const auto compatible = std::find_if(availableCNCMills.begin(), availableCNCMills.end(),
+		[](const CNCMill& mill) { return mill.CanAutoConnect(); });
+	if (compatible != availableCNCMills.end() && !IsSelectedCNCMill(*compatible)) {
+		SetSelectedCNCMill(*compatible);
 	}
 }
 

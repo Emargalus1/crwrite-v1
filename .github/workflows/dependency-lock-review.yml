@@ -1,0 +1,29 @@
+name: Dependency lockfile review
+on:
+  push:
+    branches: [windows-build-review]
+    paths:
+      - '.github/workflows/dependency-lock-review.yml'
+      - 'UI/package.json'
+permissions:
+  contents: read
+jobs:
+  lock-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Regenerate lockfile without lifecycle scripts
+        working-directory: UI
+        run: npm install --package-lock-only --ignore-scripts --registry=https://registry.npmjs.org
+      - name: Show candidate lockfile diff
+        run: git diff -- UI/package-lock.json
+      - name: Audit candidate lockfile
+        working-directory: UI
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=low --registry=https://registry.npmjs.org
