@@ -106,10 +106,8 @@ class CNCMillAPI {
                 () => {
                     // Preserve the IPC response while refusing dispatch during a jog.
                     if (jogging) return null;
-                    console.log('-----');
-                    console.log(`gCodeFile: ${gCodeFile}`);
+                    // Avoid recording user-supplied file paths or G-code in application logs.
                     crwrite.RunManualGCodeFile(gCodeFile);
-                    console.log('-----');
                 }
             );
         });
